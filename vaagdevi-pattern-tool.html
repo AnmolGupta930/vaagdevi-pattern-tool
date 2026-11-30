@@ -1,0 +1,813 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vaagdevi Pattern Generator</title>
+<style>
+  :root{
+    --navy:#1C1351; --deep:#551BB5; --mid:#8247E4; --soft:#BC83FB; --pale:#E0C4FF;
+    --ink:#1d1a2b; --muted:#6b6880; --line:#e3e0ec; --panel:#f8f7fb; --bg:#efedf4; --ok:#1d7a46; --warn:#a3470b;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{font:13px/1.4 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;color:var(--ink);background:var(--bg);display:flex;flex-direction:column}
+  header{background:var(--navy);color:#fff;display:flex;align-items:center;gap:12px;padding:10px 18px}
+  header h1{font-size:16px;font-weight:600;margin:0;letter-spacing:.2px}
+  header .tag{font-size:11px;opacity:.7}
+  header .spacer{flex:1}
+  header button{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.35)}
+  header button:hover{background:rgba(255,255,255,.1)}
+  main{flex:1;display:grid;grid-template-columns:300px 1fr 230px;min-height:0}
+  aside{background:var(--panel);overflow:auto;padding:14px 16px 24px}
+  aside.left{border-right:1px solid var(--line)}
+  aside.right{border-left:1px solid var(--line)}
+  h2{font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);margin:18px 0 8px;font-weight:600}
+  h2:first-child{margin-top:0}
+  button,select,input{font:inherit;color:inherit}
+  button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 10px;cursor:pointer}
+  button:hover{border-color:var(--mid)}
+  button.primary{background:var(--deep);color:#fff;border-color:var(--deep)}
+  button.primary:hover{background:var(--navy)}
+  select,input[type=number],input[type=text]{border:1px solid var(--line);border-radius:6px;padding:5px 7px;background:#fff;width:100%}
+  .seg{display:flex;flex-wrap:wrap;gap:4px}
+  .seg button{flex:1 1 auto}
+  .seg button.on{background:var(--navy);border-color:var(--navy);color:#fff}
+  .formats{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+  .formats button{text-align:left;padding:6px 8px;line-height:1.2}
+  .formats button small{display:block;color:var(--muted);font-size:11px}
+  .formats button.on small{color:#d9d3f0}
+  .formats button.on{background:var(--navy);border-color:var(--navy);color:#fff}
+  .custom{display:none;gap:6px;margin-top:6px;align-items:center}
+  .custom.show{display:flex}
+  .palettes{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .pal{padding:6px;text-align:left}
+  .pal.on{outline:2px solid var(--navy);outline-offset:1px}
+  .ramp{display:flex;height:14px;border-radius:3px;overflow:hidden;margin-top:4px}
+  .ramp i{flex:1}
+  .swatches{display:flex;gap:4px;flex-wrap:wrap}
+  .sw{width:28px;height:28px;border-radius:6px;padding:0;border:1px solid var(--line);position:relative}
+  .sw.on{outline:2px solid var(--navy);outline-offset:2px}
+  .sw.auto{width:auto;padding:0 8px;font-size:11px}
+  .sw[disabled]{opacity:.25;cursor:not-allowed}
+  .row{display:flex;gap:6px;align-items:center;margin:6px 0}
+  .row label{flex:0 0 74px;color:var(--muted)}
+  .row input[type=range]{flex:1;accent-color:var(--deep)}
+  .row output{flex:0 0 50px;text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+  .seedrow{display:flex;gap:6px}
+  .seedrow input{flex:1}
+  .tabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px}
+  .tabs button{padding:4px 8px}
+  .tabs button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+  .checks{display:flex;gap:14px;margin:6px 0}
+  .checks label{display:flex;gap:5px;align-items:center;cursor:pointer}
+  .hint{color:var(--muted);font-size:11px;margin:4px 0 0}
+  .stage{display:flex;flex-direction:column;min-width:0;min-height:0}
+  .canvas-area{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:22px;position:relative}
+  .art{position:relative;box-shadow:0 6px 30px rgba(28,19,81,.18);background:
+      conic-gradient(#ddd 25%,#fff 0 50%,#ddd 0 75%,#fff 0) 0 0/16px 16px;cursor:grab;touch-action:none}
+  .art.drag{cursor:grabbing}
+  .art svg{display:block;width:100%;height:100%}
+  .art .overlay{position:absolute;inset:0;pointer-events:none}
+  .status{padding:8px 18px;border-top:1px solid var(--line);background:#fff;min-height:36px;display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap}
+  .status .ok{color:var(--ok);font-weight:600}
+  .status .warn{color:var(--warn)}
+  .status .meta{margin-left:auto;color:var(--muted)}
+  .exportbar{display:flex;gap:8px;align-items:center;padding:10px 18px;background:#fff;border-top:1px solid var(--line);flex-wrap:wrap}
+  .exportbar .sep{width:1px;height:22px;background:var(--line);margin:0 4px}
+  .vars{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .var{border:1px solid var(--line);border-radius:6px;background:#fff;padding:4px;cursor:pointer;display:flex;flex-direction:column;gap:3px}
+  .var:hover{border-color:var(--mid)}
+  .var .th{width:100%;display:flex;align-items:center;justify-content:center;background:#f1eff6;aspect-ratio:1/1;overflow:hidden}
+  .var .th svg{max-width:100%;max-height:100%;display:block}
+  .var span{font-size:10px;color:var(--muted);text-align:center}
+  .rules{font-size:11px;color:var(--muted);margin:0;padding-left:16px}
+  .rules li{margin:2px 0}
+  #toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:8px 14px;border-radius:6px;opacity:0;transition:opacity .2s;pointer-events:none}
+  #toast.show{opacity:1}
+</style>
+</head>
+<body>
+<header>
+  <h1>Vaagdevi Pattern Generator</h1>
+  <span class="tag">Brand v1.0 · curves are locked · works offline</span>
+  <span class="spacer"></span>
+  <button id="btnOpen" title="Open a saved recipe (.json) or a Vaagdevi SVG export">Open recipe…</button>
+  <button id="btnSave" title="Save the current design as a recipe file">Save recipe</button>
+  <input type="file" id="fileOpen" accept=".json,.svg,application/json,image/svg+xml" hidden>
+</header>
+
+<main>
+  <aside class="left">
+    <h2>1 · Size</h2>
+    <div class="formats" id="formats"></div>
+    <div class="custom" id="customBox">
+      <input type="number" id="customW" min="200" max="4000" value="1080" aria-label="Custom width"> ×
+      <input type="number" id="customH" min="200" max="4000" value="1350" aria-label="Custom height"> px
+    </div>
+
+    <h2>2 · Style</h2>
+    <div class="seg" id="modes"></div>
+    <p class="hint" id="modeHint"></p>
+
+    <h2>3 · Colour</h2>
+    <div class="palettes" id="palettes"></div>
+    <div style="margin-top:8px;color:var(--muted)">Background</div>
+    <div class="swatches" id="bgs" style="margin-top:4px"></div>
+
+    <h2>4 · Pattern</h2>
+    <div class="seg" id="patterns"></div>
+
+    <h2>5 · Generate</h2>
+    <div class="seedrow">
+      <input type="number" id="seed" min="1" max="999999" aria-label="Seed">
+      <button class="primary" id="btnShuffle">Shuffle</button>
+    </div>
+    <p class="hint">The same seed with the same settings always gives the same design.</p>
+
+    <h2>6 · Fine-tune</h2>
+    <div class="tabs" id="stackTabs"></div>
+    <div id="tune"></div>
+    <p class="hint">Drag on the canvas to move a shape. You can move, resize, rotate and mirror shapes, but never stretch or reshape them.</p>
+  </aside>
+
+  <section class="stage">
+    <div class="canvas-area" id="canvasArea">
+      <div class="art" id="art"><div id="artSvg"></div><svg class="overlay" id="overlay"></svg></div>
+    </div>
+    <div class="status" id="status"></div>
+    <div class="exportbar">
+      <strong>Export</strong>
+      <button class="primary" data-export="png">PNG</button>
+      <button class="primary" data-export="jpg">JPG</button>
+      <button class="primary" data-export="svg">SVG</button>
+      <span class="sep"></span>
+      <label>Scale <select id="scale" style="width:auto"><option value="1">1×</option><option value="2">2×</option></select></label>
+      <label class="checks" style="margin:0"><input type="checkbox" id="transparent"> Transparent background</label>
+      <span class="sep"></span>
+      <button data-export="shape-svg" title="Selected shape only, transparent, tightly cropped">Shape SVG</button>
+      <button data-export="shape-png" title="Selected shape only, transparent, tightly cropped">Shape PNG</button>
+      <span class="sep"></span>
+      <label class="checks" style="margin:0"><input type="checkbox" id="ovSafe" checked> Guides</label>
+    </div>
+  </section>
+
+  <aside class="right">
+    <h2>Variations</h2>
+    <div class="vars" id="vars"></div>
+    <button id="btnMore" style="width:100%;margin-top:8px">More variations</button>
+    <h2>Brand rules (enforced)</h2>
+    <ul class="rules">
+      <li>Only the original Figma curves are used, never redrawn.</li>
+      <li>Uniform scale only, never stretched.</li>
+      <li>Only the 5 colours of one ramp, plus white.</li>
+      <li>Purple and blue are never mixed.</li>
+      <li>No transparency, gradients or outlines.</li>
+      <li>Colours always run in order (light→dark, or reversed).</li>
+    </ul>
+  </aside>
+</main>
+<div id="toast"></div>
+
+<script>
+"use strict";
+/* =====================================================================
+   BRAND DATA: the source of truth. Path data is copied verbatim from the
+   Figma export (brand-source/purple_expanding.svg, "Vector" and "Vector_3").
+   NEVER edit these strings. All variation is done with affine transforms.
+   ===================================================================== */
+const BRAND = {
+  version: "1.0",
+  W0: 212.785,                 // native band width
+  STEP: 48.39275,              // native vertical step between stacked bands (Expanding Form)
+  bands: {
+    // Band A: sharp cusp. Native top edge at y=0.
+    A: { top: 0, h: 137.054, cx: 106.983, cuspUp: 69.7461, cuspDown: 137.054,
+         d: "M212.785 0C189.955 0.664952 168.085 5.09797 148.137 16.7716C128.705 28.0758 115.554 44.4779 108.387 65.7564C107.944 67.0124 107.501 68.2684 106.983 69.7461C104.545 63.9832 102.55 58.368 99.8906 53.0484C86.8871 27.3369 64.9437 12.8557 37.9023 5.24573C25.4898 1.77321 12.8557 0.221651 0 0C0 16.476 0 33.026 0 49.502C12.5602 49.7237 25.0465 51.2013 37.1634 54.7477C71.076 64.7959 94.0538 86.0005 103.733 120.504C105.21 125.75 105.875 131.143 106.983 137.054C107.131 135.576 107.279 134.616 107.427 133.655C112.081 99.8167 129.666 75.3613 160.549 60.6584C176.951 52.8268 194.683 50.0192 212.785 49.502C212.785 33.026 212.785 16.476 212.785 0Z" },
+    // Band B: soft notch. Native top edge at y=48.3918 (it is translated up by this amount when placed).
+    B: { top: 48.3918, h: 117.4752, cx: 106.91, cuspUp: 135.944 - 48.3918, cuspDown: 165.867 - 48.3918,
+         d: "M212.785 48.3918C194.683 48.909 176.951 51.7166 160.475 59.5482C129.666 74.2511 112.008 98.7065 107.353 132.545C107.205 133.506 107.131 134.466 106.91 135.944C105.801 130.033 105.063 124.64 103.659 119.394C93.98 84.8903 71.0022 63.6857 37.0896 53.6375C25.0466 50.0911 12.5603 48.6135 4.25786e-05 48.3918C4.25786e-05 64.6462 4.25786e-05 80.9006 4.25786e-05 97.155C15.1462 96.5639 29.9229 99.2237 44.1824 103.952C66.7908 111.415 85.4095 124.27 97.3786 145.327C101.221 151.977 103.88 159.291 106.91 165.867C109.052 160.769 111.121 154.858 114.002 149.317C125.676 126.487 144.812 112.449 168.602 104.248C181.458 99.8148 194.757 97.5244 208.352 97.0072C209.829 96.9333 211.307 97.0811 212.785 97.155C212.785 80.9006 212.785 64.6462 212.785 48.3918Z" }
+  },
+  // Extended Pattern: exact layout from Figma (brand-source/purple_extended.svg), in its own
+  // units (width 189.707). Converted to native units by a uniform factor. c = ramp step (1..5), in paint order.
+  extended: { srcW: 189.707, layers: [
+    {t:"A", y:208.811, c:5}, {t:"B", y:189.704, c:4}, {t:"A", y:72.4536, c:1}, {t:"A", y:0, c:1},
+    {t:"A", y:30.2984, c:1}, {t:"B", y:115.602, c:2}, {t:"B", y:104.077, c:2}, {t:"A", y:158.745, c:3} ] },
+  palettes: {
+    purple: { name: "Purple", steps: ["#E0C4FF","#BC83FB","#8247E4","#551BB5","#1C1351"], tooLightOnWhite: [] },
+    blue:   { name: "Blue",   steps: ["#F6FCFD","#C7ECFB","#8ACFEB","#50B7E1","#1B80A9"], tooLightOnWhite: [1] }
+  },
+  white: "#FFFFFF"
+};
+
+const FORMATS = [
+  { id:"ig-post",   name:"Instagram post",   w:1080, h:1350 },
+  { id:"ig-square", name:"Instagram square", w:1080, h:1080 },
+  { id:"story",     name:"Story / Reel",     w:1080, h:1920, uiTop:250, uiBottom:340 },
+  { id:"linkedin",  name:"LinkedIn post",    w:1200, h:1200 },
+  { id:"banner",    name:"Web banner",       w:1920, h:1080 },
+  { id:"custom",    name:"Custom",           w:1080, h:1350 }
+];
+const MODES = {
+  informative: { name:"Informative", hint:"Large curves enter from one edge and leave a clear area for text." },
+  reveal:      { name:"Reveal",      hint:"Two shapes cross or split, creating curved windows." },
+  immersive:   { name:"Immersive",   hint:"Full-bleed pattern with the cusp points as the hero." }
+};
+const PATTERNS = { auto:"Auto", expanding:"Expanding", extended:"Extended" };
+
+/* ======================= geometry helpers ======================= */
+const EXT_K = BRAND.W0 / BRAND.extended.srcW;   // uniform factor (same in x and y)
+
+function stepFor(from, to, i, count){
+  if (count <= 1) return from;
+  return Math.round(from + i * (to - from) / (count - 1));
+}
+// Bands of a stack in paint order: {t, y (native offset of the band top), step}
+function bandsOf(st){
+  if (st.pattern === "extended"){
+    return BRAND.extended.layers.map(L => ({ t:L.t, y:L.y*EXT_K, step: stepFor(st.from, st.to, L.c-1, 5) }));
+  }
+  const out = [];
+  for (let i = 0; i < st.n; i++) out.push({ t: i%2 ? "B" : "A", y: i*BRAND.STEP, step: stepFor(st.from, st.to, i, st.n) });
+  return out;
+}
+// Seam fill. The original Figma bands leave hairline gaps (up to 0.85 native units) where a soft band
+// meets the band below it. These gaps show as background lines once a pattern is scaled up.
+// To hide them, copies of each band, nudged down by SEAM, are painted UNDER the whole stack.
+// Real bands cover these copies everywhere except inside the gaps, so every visible edge is still
+// an original curve. The lowest band gets no copy, so the stack's outer edge is unchanged.
+const SEAM = 1.2;
+function seamFills(st){
+  const bands = bandsOf(st), lowest = Math.max(...bands.map(b => b.y));
+  return bands.filter(b => b.y !== lowest);
+}
+function stackHeight(st){
+  return Math.max(...bandsOf(st).map(b => b.y + BRAND.bands[b.t].h));
+}
+// One affine matrix per stack: translate(x,y) · rotate · uniform scale (± for mirror) · centre the motif
+function stackMatrix(st){
+  const k = st.size / BRAND.W0, H = stackHeight(st);
+  const r = st.rot * Math.PI/180, cos = Math.cos(r), sin = Math.sin(r);
+  const sx = (st.mx ? -1 : 1) * k, sy = (st.my ? -1 : 1) * k;   // same magnitude: no stretching possible
+  const a = cos*sx, b = sin*sx, c = -sin*sy, d = cos*sy;
+  const tx = -BRAND.W0/2, ty = -H/2;
+  return { a, b, c, d, e: st.x + a*tx + c*ty, f: st.y + b*tx + d*ty, H };
+}
+function invert(m){
+  const det = m.a*m.d - m.b*m.c;
+  return { a: m.d/det, b: -m.b/det, c: -m.c/det, d: m.a/det,
+           e: (m.c*m.f - m.d*m.e)/det, f: (m.b*m.e - m.a*m.f)/det };
+}
+const apply = (m, x, y) => [m.a*x + m.c*y + m.e, m.b*x + m.d*y + m.f];
+const hex = (design, step) => step === 0 ? BRAND.white : BRAND.palettes[design.palette].steps[step-1];
+const num = v => +(+v).toFixed(4);
+
+/* ======================= hit testing (exact geometry) ======================= */
+const hitCtx = document.createElement("canvas").getContext("2d");
+const PATH2D = { A: new Path2D(BRAND.bands.A.d), B: new Path2D(BRAND.bands.B.d) };
+
+function prepare(design){
+  return design.stacks.map(st => {
+    const m = stackMatrix(st);
+    return { st, m, inv: invert(m), H: m.H, bands: bandsOf(st).map(b => ({ ...b, dy: b.y - BRAND.bands[b.t].top })) };
+  });
+}
+function topmostAt(prep, px, py){
+  for (let si = prep.length-1; si >= 0; si--){
+    const P = prep[si];
+    const [lx, ly] = apply(P.inv, px, py);
+    if (lx < -1 || lx > BRAND.W0+1 || ly < -1 || ly > P.H+1) continue;
+    for (let bi = P.bands.length-1; bi >= 0; bi--){
+      const b = P.bands[bi];
+      if (hitCtx.isPointInPath(PATH2D[b.t], lx, ly - b.dy)) return { si, bi, step: b.step };
+    }
+  }
+  return null;
+}
+
+/* ======================= brand checks (guardrails) ======================= */
+function analyze(design){
+  const { W, H } = design, prep = prepare(design);
+  const gw = 30, gh = Math.max(8, Math.round(gw * H / W));
+  let covered = 0, total = gw*gh, tzTotal = 0, tzCovered = 0, bgMatch = 0;
+  const colourCounts = {}, visibleSteps = new Set();
+  const tz = design.textZone;
+  for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++){
+    const px = (i+0.5)/gw*W, py = (j+0.5)/gh*H;
+    const hit = topmostAt(prep, px, py);
+    const inTZ = tz && px >= tz.x*W && px <= (tz.x+tz.w)*W && py >= tz.y*H && py <= (tz.y+tz.h)*H;
+    if (inTZ) tzTotal++;
+    if (hit){
+      covered++; if (inTZ) tzCovered++;
+      const key = hit.si + ":" + hit.step;
+      colourCounts[key] = (colourCounts[key]||0) + 1;
+      visibleSteps.add(hit.step);
+      if (hit.step === design.bg) bgMatch++;
+    }
+  }
+  // cusp points that are actually visible
+  const tol = 0.025 * Math.min(W, H), inner = 0.06 * Math.min(W, H);
+  let nearEdge = 0, cuspInside = 0, cuspDist = Infinity;
+  prep.forEach((P, si) => P.bands.forEach((b, bi) => {
+    const B = BRAND.bands[b.t];
+    for (const [cy, probe] of [[B.cuspDown, -0.8], [B.cuspUp, 0.8]]){
+      const [x, y] = apply(P.m, B.cx, b.y + cy);
+      cuspDist = Math.min(cuspDist, Math.hypot(Math.max(0, -x, x-W), Math.max(0, -y, y-H)));
+      const [qx, qy] = apply(P.m, B.cx, b.y + cy + probe);
+      const top = topmostAt(prep, qx, qy);
+      if (!top || top.si !== si || top.bi !== bi) continue;
+      const inside = x >= 0 && x <= W && y >= 0 && y <= H;
+      const dist = inside ? Math.min(x, W-x, y, H-y) : Math.hypot(Math.max(0, -x, x-W), Math.max(0, -y, y-H));
+      if (dist < tol) nearEdge++;
+      if (inside && dist >= inner) cuspInside++;
+    }
+  }));
+  // straight cut ends of bands (the flat left/right sides) must not show, except in the split layout
+  let sideEdges = 0;
+  prep.forEach((P, si) => P.bands.forEach((b, bi) => {
+    const sideLen = b.t === "A" ? 49.502 : 97.155 - 48.3918;
+    for (const [sx, probe] of [[0, 0.6], [BRAND.W0, -0.6]]) for (let t = 0.05; t < 1; t += 0.1){
+      const ly = b.y + t*sideLen, [x, y] = apply(P.m, sx, ly);
+      if (x < 1 || x > W-1 || y < 1 || y > H-1) continue;
+      const [qx, qy] = apply(P.m, sx + probe, ly), top = topmostAt(prep, qx, qy);
+      if (top && top.si === si && top.bi === bi) sideEdges++;
+    }
+  }));
+  const minSamples = Math.max(3, total * 0.005);
+  const slivers = Object.values(colourCounts).filter(c => c < minSamples).length;
+  return { coverage: covered/total, tzCoverage: tzTotal ? tzCovered/tzTotal : 0,
+           nearEdge, cuspInside, slivers, colours: visibleSteps.size, bgMatch: bgMatch/total,
+           cuspNear: cuspDist / Math.max(W, H), sideEdges };
+}
+
+function violations(design, a){
+  const v = [], mode = design.mode;
+  if (a.nearEdge) v.push("A curve point is just touching the edge. Move it clearly inside or clearly off-canvas.");
+  if (a.slivers) v.push("There are very thin slivers of colour. Adjust the size or position.");
+  if (a.bgMatch > 0.01) v.push("A band is the same colour as the background, so it disappears.");
+  if (a.sideEdges && !design.split) v.push("A band's straight cut end is visible. Bands should run off the canvas.");
+  if (mode === "informative"){
+    if (a.coverage < 0.18) v.push("Pattern too small for Informative (below 18% of the canvas).");
+    if (a.coverage > 0.5)  v.push("Pattern too large for Informative (above 50%), so there's too little space for text.");
+    if (a.tzCoverage > 0.03) v.push("The pattern covers the text area.");
+    if (a.colours < 2) v.push("Only one colour shows. Informative needs at least 2 bands visible.");
+    if (a.cuspNear > 0.25) v.push("The curve is zoomed in so far it looks straight. Bring a cusp point closer to the canvas.");
+  } else if (mode === "reveal"){
+    if (a.coverage < 0.55) v.push("Too much empty background for Reveal.");
+    if (a.colours < 3) v.push("Reveal needs at least 3 visible colours.");
+  } else if (mode === "immersive"){
+    if (a.coverage < 0.85) v.push("Immersive should fill the canvas (85% or more).");
+    if (!a.cuspInside) v.push("Immersive needs at least one cusp point clearly visible.");
+    if (a.colours < 3) v.push("Immersive needs at least 3 visible colours.");
+  }
+  return v;
+}
+
+/* ======================= generator ======================= */
+function mulberry32(seed){
+  let s = seed >>> 0;
+  return function(){ s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+const rr = (r, a, b) => a + r()*(b-a);
+const ri = (r, a, b) => Math.floor(rr(r, a, b+1));
+const pick = (r, arr) => arr[Math.floor(r()*arr.length)];
+function weighted(r, pairs){ let t = r()*pairs.reduce((s,p)=>s+p[1],0); for (const [v,w] of pairs){ if ((t -= w) <= 0) return v; } return pairs[pairs.length-1][0]; }
+
+function allowedSteps(palette, bg){
+  return [1,2,3,4,5].filter(s => s !== bg && !(bg === 0 && BRAND.palettes[palette].tooLightOnWhite.includes(s)));
+}
+// Choose a colour range (from→to) whose mapped steps avoid the background. Order is always monotone.
+function chooseRange(r, palette, bg, st, prefer){
+  const allowed = allowedSteps(palette, bg), cands = [];
+  for (const f of allowed) for (const t of allowed){
+    if (f === t) continue;
+    const steps = bandsOf({ ...st, from:f, to:t }).map(b => b.step);
+    if (!steps.every(s => allowed.includes(s))) continue;
+    let w = Math.abs(t-f) + 0.5;
+    if (prefer === "dark" && Math.max(f,t) === Math.max(...allowed)) w *= 2;
+    w *= (f < t) ? 3 : 1;                      // light→dark is the default reading; reversed is allowed
+    cands.push([[f,t], w]);
+  }
+  if (!cands.length) return { from: allowed[0], to: allowed[allowed.length-1] };
+  const [from, to] = weighted(r, cands);
+  return { from, to };
+}
+function choosePattern(r, pref, pExt){ return pref === "auto" ? (r() < pExt ? "extended" : "expanding") : pref; }
+function nToCover(size, needPx){
+  const k = size / BRAND.W0;
+  return Math.max(2, Math.min(14, Math.ceil((needPx/k - BRAND.bands.A.h) / BRAND.STEP) + 1));
+}
+
+function candidate(r, opt){
+  const { W, H, mode, palette, bgChoice, patternPref } = opt, M = Math.max(W, H);
+  const design = { W, H, mode, palette, bg: 0, stacks: [], textZone: null };
+  const mk = (o) => ({ pattern:"expanding", n:5, from:1, to:5, size:M, rot:0, x:W/2, y:H/2, mx:false, my:false, ...o });
+
+  if (mode === "informative"){
+    design.bg = bgChoice === "auto" ? 0 : bgChoice;
+    const pattern = choosePattern(r, patternPref, 0.25);
+    const st = mk({ pattern, n: pattern === "expanding" ? ri(r, 2, 5) : 8, size: rr(r, 0.9, 2.2)*M, rot: rr(r, -180, 180), mx: r() < 0.5 });
+    Object.assign(st, chooseRange(r, palette, design.bg, st, "dark"));
+    const aspect = W/H;
+    const side = weighted(r, aspect < 0.95 ? [["bottom",5],["top",2.5],["right",1],["left",1]]
+                          : aspect > 1.05 ? [["right",4],["left",4],["bottom",1],["top",1]]
+                          : [["bottom",3],["top",2],["right",2],["left",2]]);
+    const ext = Math.max(st.size, stackHeight(st) * st.size / BRAND.W0) / 2;
+    const push = rr(r, -0.1, 0.75) * ext;
+    if (side === "bottom"){ st.x = rr(r,0,1)*W; st.y = H + push; design.textZone = {x:.08,y:.07,w:.84,h:.40}; }
+    if (side === "top")   { st.x = rr(r,0,1)*W; st.y = -push;    design.textZone = {x:.08,y:.53,w:.84,h:.40}; }
+    if (side === "right") { st.y = rr(r,0,1)*H; st.x = W + push; design.textZone = {x:.06,y:.08,w:.46,h:.84}; }
+    if (side === "left")  { st.y = rr(r,0,1)*H; st.x = -push;    design.textZone = {x:.48,y:.08,w:.46,h:.84}; }
+    design.stacks.push(st);
+  }
+
+  else if (mode === "reveal"){
+    const split = r() < 0.4;
+    if (split){
+      design.bg = bgChoice === "auto" ? 5 : bgChoice;
+      const rot = pick(r, [0, 180]), size = rr(r, 1.35, 1.9) * W;
+      const n = nToCover(size, H * 1.5);
+      const base = mk({ pattern:"expanding", n, size, rot, mx: r() < 0.5 });
+      Object.assign(base, chooseRange(r, palette, design.bg, base));
+      const hs = stackHeight(base) * size / BRAND.W0;
+      const y1 = H/2 + rr(r, -0.15, 0.15) * Math.max(0, hs - H);
+      const y2 = y1 + pick(r, [-1, 1]) * rr(r, 0.12, 0.32) * H;
+      design.split = true;
+      design.stacks.push({ ...base, x: W/2 + size/2, y: y1 });
+      design.stacks.push({ ...base, x: W/2 - size/2, y: y2 });
+    } else {
+      design.bg = bgChoice === "auto" ? (r() < 0.65 ? 5 : 0) : bgChoice;
+      const p1 = choosePattern(r, patternPref, 0.35), p2 = choosePattern(r, patternPref, 0.35);
+      const s1 = mk({ pattern:p1, n: p1 === "expanding" ? ri(r,3,6) : 8, size: rr(r,1.0,2.2)*M, rot: rr(r,-180,180),
+                      x: rr(r,.2,.8)*W, y: rr(r,.2,.8)*H, mx: r() < 0.5 });
+      const s2 = mk({ pattern:p2, n: p2 === "expanding" ? ri(r,3,6) : 8, size: s1.size*rr(r,.7,1.2),
+                      rot: s1.rot + pick(r,[-1,1])*rr(r,55,125), x: rr(r,.2,.8)*W, y: rr(r,.2,.8)*H, mx: !s1.mx });
+      Object.assign(s1, chooseRange(r, palette, design.bg, s1));
+      Object.assign(s2, chooseRange(r, palette, design.bg, s2));
+      design.stacks.push(s1, s2);
+    }
+  }
+
+  else { // immersive
+    design.bg = bgChoice === "auto" ? 5 : bgChoice;
+    if (r() < 0.55){
+      const pattern = choosePattern(r, patternPref, 0.5);
+      const size = rr(r, 1.02, 1.6) * W;
+      const st = mk({ pattern, size, rot: pick(r, [0, 180]), mx: r() < 0.5,
+                      n: pattern === "expanding" ? nToCover(size, H * rr(r, 1.0, 1.35)) : 8 });
+      Object.assign(st, chooseRange(r, palette, design.bg, st));
+      const hs = stackHeight(st) * size / BRAND.W0;
+      st.y = H/2 + rr(r, -0.5, 0.5) * Math.max(0, hs - H) * 0.6;
+      design.stacks.push(st);
+    } else {
+      const count = r() < 0.6 ? 1 : 2;
+      for (let i = 0; i < count; i++){
+        const pattern = choosePattern(r, patternPref, 0.4);
+        const size = rr(r, 1.8, 3.4) * M;
+        const st = mk({ pattern, size, rot: rr(r,-180,180), mx: r() < 0.5, x: rr(r,.2,.8)*W, y: rr(r,.2,.8)*H,
+                        n: pattern === "expanding" ? nToCover(size, M * 1.2) : 8 });
+        Object.assign(st, chooseRange(r, palette, design.bg, st));
+        design.stacks.push(st);
+      }
+    }
+  }
+  return design;
+}
+
+function generate(opt){
+  const r = mulberry32(opt.seed * 2654435761 % 4294967296 + 7);
+  let best = null, bestScore = Infinity;
+  const t0 = performance.now();
+  for (let i = 0; i < 200; i++){
+    const d = candidate(r, opt);
+    const a = analyze(d), v = violations(d, a);
+    const score = v.length;
+    if (score < bestScore){ best = d; bestScore = score; }
+    if (score === 0 || performance.now() - t0 > (opt.budget || 220)) break;
+  }
+  best.seed = opt.seed; best.formatId = opt.formatId; best.edited = false;
+  return best;
+}
+
+/* ======================= output: SVG ======================= */
+function recipeOf(design){
+  return { tool:"vaagdevi-pattern-generator", brandVersion: BRAND.version,
+           format:{ id: design.formatId, w: design.W, h: design.H }, mode: design.mode, palette: design.palette,
+           bg: design.bg, seed: design.seed, edited: !!design.edited, textZone: design.textZone, split: !!design.split,
+           stacks: design.stacks.map(s => ({ pattern:s.pattern, n:s.n, from:s.from, to:s.to, size:num(s.size),
+                                             rot:num(s.rot), x:num(s.x), y:num(s.y), mx:!!s.mx, my:!!s.my })) };
+}
+const safeJSON = o => JSON.stringify(o).replace(/&/g,"\\u0026").replace(/</g,"\\u003c").replace(/>/g,"\\u003e");
+
+function bandPaths(design, st){
+  const p = (b, extra) => `<path transform="translate(0 ${num(b.y - BRAND.bands[b.t].top + extra)})" fill="${hex(design, b.step)}" d="${BRAND.bands[b.t].d}"/>`;
+  return `<g id="seam-fill">${seamFills(st).map(b => p(b, SEAM)).join("")}</g>` + bandsOf(st).map(b => p(b, 0)).join("");
+}
+function svgString(design, { transparent = false, meta = true, sized = true } = {}){
+  const { W, H } = design;
+  let s = `<svg xmlns="http://www.w3.org/2000/svg"${sized ? ` width="${W}" height="${H}"` : ""} viewBox="0 0 ${W} ${H}">`;
+  if (meta) s += `<title>Vaagdevi pattern</title><metadata id="vaagdevi-recipe">${safeJSON(recipeOf(design))}</metadata>`;
+  const clipId = "vg-canvas-" + (++svgString.seq);   // unique: many SVGs share one page in the tool
+  s += `<defs><clipPath id="${clipId}"><rect width="${W}" height="${H}"/></clipPath></defs>`;
+  if (!transparent) s += `<rect width="${W}" height="${H}" fill="${hex(design, design.bg)}"/>`;
+  s += `<g clip-path="url(#${clipId})">`;
+  for (const st of design.stacks){
+    const m = stackMatrix(st);
+    s += `<g transform="matrix(${num(m.a)} ${num(m.b)} ${num(m.c)} ${num(m.d)} ${num(m.e)} ${num(m.f)})">` + bandPaths(design, st) + `</g>`;
+  }
+  return s + `</g></svg>`;
+}
+svgString.seq = 0;
+// A single shape, unrotated, tightly cropped, transparent
+function shapeSvg(design, st, widthPx){
+  const H = stackHeight(st), W0 = BRAND.W0, hPx = num(widthPx * H / W0);
+  const flip = `matrix(${st.mx?-1:1} 0 0 ${st.my?-1:1} ${st.mx?W0:0} ${st.my?num(H):0})`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${num(widthPx)}" height="${hPx}" viewBox="0 0 ${W0} ${num(H)}">`
+       + `<title>Vaagdevi shape</title><g transform="${flip}">${bandPaths(design, st)}</g></svg>`;
+}
+
+/* ======================= output: raster (same geometry via Path2D) ======================= */
+function drawDesign(ctx, design, S, transparent){
+  ctx.setTransform(1,0,0,1,0,0);
+  if (!transparent){ ctx.fillStyle = hex(design, design.bg); ctx.fillRect(0, 0, design.W*S, design.H*S); }
+  for (const st of design.stacks){
+    const m = stackMatrix(st);
+    paintStack(ctx, design, st, () => ctx.setTransform(S*m.a, S*m.b, S*m.c, S*m.d, S*m.e, S*m.f));
+  }
+  ctx.setTransform(1,0,0,1,0,0);
+}
+function paintStack(ctx, design, st, base){
+  const one = (b, extra) => { base(); ctx.translate(0, b.y - BRAND.bands[b.t].top + extra);
+                              ctx.fillStyle = hex(design, b.step); ctx.fill(PATH2D[b.t]); };
+  seamFills(st).forEach(b => one(b, SEAM));
+  bandsOf(st).forEach(b => one(b, 0));
+}
+function drawShape(ctx, design, st, S){
+  const H = stackHeight(st);
+  paintStack(ctx, design, st, () => ctx.setTransform(S*(st.mx?-1:1), 0, 0, S*(st.my?-1:1), st.mx ? S*BRAND.W0 : 0, st.my ? S*H : 0));
+  ctx.setTransform(1,0,0,1,0,0);
+}
+// Render at up to 2× then downscale: smoother curve edges, no seams
+function rasterize(w, h, painter, whiteUnder){
+  const ss = (w*2 <= 8192 && h*2 <= 8192) ? 2 : 1;
+  const big = document.createElement("canvas"); big.width = Math.round(w*ss); big.height = Math.round(h*ss);
+  painter(big.getContext("2d"), ss);
+  const out = document.createElement("canvas"); out.width = Math.round(w); out.height = Math.round(h);
+  const ctx = out.getContext("2d");
+  if (whiteUnder){ ctx.fillStyle = "#FFFFFF"; ctx.fillRect(0, 0, out.width, out.height); }
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(big, 0, 0, out.width, out.height);
+  return out;
+}
+
+/* ======================= app state & UI ======================= */
+const ui = { formatId:"ig-post", customW:1080, customH:1350, mode:"informative", palette:"purple",
+             bgChoice:"auto", patternPref:"auto", seed: 1 + Math.floor(Math.random()*99999), selected:0 };
+let design = null, varSeeds = [];
+const $ = id => document.getElementById(id);
+
+function fmt(){ const f = FORMATS.find(f => f.id === ui.formatId);
+  return f.id === "custom" ? { ...f, w: clampInt(ui.customW,200,4000), h: clampInt(ui.customH,200,4000) } : f; }
+function clampInt(v, a, b){ v = Math.round(+v); return isFinite(v) ? Math.max(a, Math.min(b, v)) : a; }
+function genOpts(seed, budget){ const f = fmt();
+  return { W:f.w, H:f.h, formatId:f.id, mode:ui.mode, palette:ui.palette, bgChoice:ui.bgChoice, patternPref:ui.patternPref, seed, budget }; }
+
+function regenerate(refreshVars = true){
+  design = generate(genOpts(ui.seed));
+  ui.selected = 0;
+  $("seed").value = ui.seed;
+  renderAll();
+  if (refreshVars) newVariations();
+}
+
+function renderAll(){ renderControls(); renderArt(); renderTune(); renderStatus(); }
+
+function renderControls(){
+  $("formats").innerHTML = FORMATS.map(f => `<button data-f="${f.id}" class="${f.id===ui.formatId?"on":""}">${f.name}<small>${f.id==="custom"?"your size":f.w+" × "+f.h}</small></button>`).join("");
+  $("customBox").classList.toggle("show", ui.formatId === "custom");
+  $("modes").innerHTML = Object.entries(MODES).map(([k,m]) => `<button data-m="${k}" class="${k===ui.mode?"on":""}">${m.name}</button>`).join("");
+  $("modeHint").textContent = MODES[ui.mode].hint;
+  $("palettes").innerHTML = Object.entries(BRAND.palettes).map(([k,p]) =>
+    `<button class="pal ${k===ui.palette?"on":""}" data-p="${k}">${p.name}<div class="ramp">${p.steps.map(c=>`<i style="background:${c}"></i>`).join("")}</div></button>`).join("");
+  const steps = BRAND.palettes[ui.palette].steps;
+  $("bgs").innerHTML = `<button class="sw auto ${ui.bgChoice==="auto"?"on":""}" data-bg="auto" title="Best for this style">Auto</button>`
+    + `<button class="sw ${ui.bgChoice===0?"on":""}" data-bg="0" style="background:#fff" title="White"></button>`
+    + steps.map((c,i) => `<button class="sw ${ui.bgChoice===i+1?"on":""}" data-bg="${i+1}" style="background:${c}" title="Step ${i+1} ${c}"></button>`).join("");
+  $("patterns").innerHTML = Object.entries(PATTERNS).map(([k,n]) => `<button data-pt="${k}" class="${k===ui.patternPref?"on":""}">${n}</button>`).join("");
+}
+
+function fitArt(){
+  const area = $("canvasArea"), art = $("art");
+  const aw = area.clientWidth - 44, ah = area.clientHeight - 44;
+  const s = Math.min(aw / design.W, ah / design.H);
+  art.style.width = Math.max(50, design.W * s) + "px";
+  art.style.height = Math.max(50, design.H * s) + "px";
+}
+function renderArt(){
+  $("artSvg").innerHTML = svgString(design, { meta:false, sized:false });
+  $("artSvg").firstChild.style.cssText = "width:100%;height:100%;display:block";
+  fitArt(); renderOverlay();
+}
+function renderOverlay(){
+  const { W, H } = design, ov = $("overlay");
+  ov.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  if (!$("ovSafe").checked){ ov.innerHTML = ""; return; }
+  const f = FORMATS.find(f => f.id === design.formatId) || {};
+  const m = Math.round(Math.min(W, H) * 0.046), sw = Math.max(W, H) / 400;
+  let s = `<rect x="${m}" y="${m}" width="${W-2*m}" height="${H-2*m}" fill="none" stroke="#00b4d8" stroke-width="${sw}" stroke-dasharray="${sw*6} ${sw*4}"/>`;
+  if (f.uiTop) s += `<rect width="${W}" height="${f.uiTop}" fill="rgba(0,180,216,.14)"/><rect y="${H-f.uiBottom}" width="${W}" height="${f.uiBottom}" fill="rgba(0,180,216,.14)"/>`;
+  const tz = design.textZone;
+  if (tz && design.mode === "informative"){
+    s += `<rect x="${tz.x*W}" y="${tz.y*H}" width="${tz.w*W}" height="${tz.h*H}" fill="rgba(0,180,216,.08)" stroke="#00b4d8" stroke-width="${sw}"/>`
+       + `<text x="${tz.x*W + sw*8}" y="${tz.y*H + sw*22}" font-size="${sw*14}" fill="#0090b0" font-family="Segoe UI,sans-serif">Text area</text>`;
+  }
+  const st = design.stacks[ui.selected];
+  if (st && design.stacks.length > 1){
+    const r = sw*10;
+    s += `<circle cx="${st.x}" cy="${st.y}" r="${r}" fill="none" stroke="#ff3d7f" stroke-width="${sw*1.5}"/><path d="M${st.x-r*1.6} ${st.y}h${r*3.2}M${st.x} ${st.y-r*1.6}v${r*3.2}" stroke="#ff3d7f" stroke-width="${sw}"/>`;
+  }
+  ov.innerHTML = s;
+}
+
+function renderStatus(){
+  const a = analyze(design), v = violations(design, a);
+  const label = `${design.W}×${design.H} · seed ${design.seed}${design.edited ? " (edited)" : ""} · pattern covers ${Math.round(a.coverage*100)}%`;
+  $("status").innerHTML = (v.length
+      ? v.map(x => `<span class="warn">⚠ ${x}</span>`).join("")
+      : `<span class="ok">✓ Passes all brand checks</span>`) + `<span class="meta">${label}</span>`;
+}
+
+function rangeRow(key, label, min, max, step, val, fmtV){
+  return `<div class="row"><label for="t_${key}">${label}</label><input type="range" id="t_${key}" data-k="${key}" min="${min}" max="${max}" step="${step}" value="${val}"><output id="o_${key}">${fmtV(val)}</output></div>`;
+}
+function renderTune(){
+  $("stackTabs").innerHTML = design.stacks.map((_,i) => `<button data-s="${i}" class="${i===ui.selected?"on":""}">Shape ${i+1}</button>`).join("")
+    + (design.stacks.length < 4 ? `<button data-add="1" title="Add a shape">+ Add</button>` : "")
+    + (design.stacks.length > 1 ? `<button data-del="1" title="Remove the selected shape">Remove</button>` : "");
+  const st = design.stacks[ui.selected], { W, H } = design, M = Math.max(W, H);
+  const steps = BRAND.palettes[design.palette].steps;
+  const swRow = (key, val) => `<div class="row"><label>${key === "from" ? "Colour from" : "Colour to"}</label><div class="swatches">`
+    + steps.map((c,i) => `<button class="sw ${val===i+1?"on":""}" data-col="${key}" data-v="${i+1}" style="background:${c};width:24px;height:24px" title="Step ${i+1}"></button>`).join("") + `</div></div>`;
+  $("tune").innerHTML =
+      `<div class="row"><label>Pattern</label><select id="t_pattern"><option value="expanding">Expanding</option><option value="extended">Extended</option></select></div>`
+    + (st.pattern === "expanding" ? rangeRow("n", "Bands", 1, 14, 1, st.n, v => v) : "")
+    + swRow("from", st.from) + swRow("to", st.to)
+    + `<div class="row"><label></label><button id="t_flip" style="flex:1">Flip colour order</button></div>`
+    + rangeRow("size", "Size", Math.round(0.2*M), Math.round(5*M), 1, Math.round(st.size), v => Math.round(v/M*100)+"%")
+    + rangeRow("rot", "Rotation", -180, 180, 0.5, num(((st.rot+180)%360+360)%360-180), v => (+v).toFixed(1)+"°")
+    + rangeRow("x", "Position X", Math.round(-W), Math.round(2*W), 1, Math.round(st.x), v => Math.round(v))
+    + rangeRow("y", "Position Y", Math.round(-H), Math.round(2*H), 1, Math.round(st.y), v => Math.round(v))
+    + `<div class="checks"><label><input type="checkbox" id="t_mx" ${st.mx?"checked":""}> Mirror ⇆</label><label><input type="checkbox" id="t_my" ${st.my?"checked":""}> Mirror ⇅</label></div>`;
+  $("t_pattern").value = st.pattern;
+}
+function edited(){ design.edited = true; renderArt(); renderStatus(); }
+
+/* ---------- variations ---------- */
+function newVariations(){
+  varSeeds = Array.from({ length: 8 }, () => 1 + Math.floor(Math.random()*999998));
+  const box = $("vars"); box.innerHTML = varSeeds.map(s => `<div class="var" data-seed="${s}"><div class="th"></div><span>seed ${s}</span></div>`).join("");
+  let i = 0;
+  const step = () => {
+    if (i >= varSeeds.length) return;
+    const el = box.children[i]; if (!el) return;
+    const d = generate(genOpts(varSeeds[i], 90));
+    el.querySelector(".th").innerHTML = svgString(d, { meta:false, sized:false });
+    const svg = el.querySelector("svg"); const ar = d.W/d.H;
+    svg.style.width = ar >= 1 ? "100%" : (ar*100) + "%"; svg.style.height = "auto";
+    i++; setTimeout(step, 0);
+  };
+  step();
+}
+
+/* ---------- export ---------- */
+function fileBase(){
+  return `vaagdevi_${design.formatId}_${design.mode}_${design.palette}_s${design.seed}${design.edited ? "-edited" : ""}`;
+}
+function download(blob, name){
+  const url = URL.createObjectURL(blob), a = document.createElement("a");
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  toast("Saved " + name);
+}
+function doExport(kind){
+  const scale = +$("scale").value, transparent = $("transparent").checked, sfx = scale > 1 ? "@2x" : "";
+  if (kind === "svg"){
+    const s = svgString(design, { transparent });
+    const scaled = scale > 1 ? s.replace(`width="${design.W}" height="${design.H}"`, `width="${design.W*scale}" height="${design.H*scale}"`) : s;
+    return download(new Blob([scaled], { type:"image/svg+xml" }), fileBase() + sfx + ".svg");
+  }
+  if (kind === "png" || kind === "jpg"){
+    const jpg = kind === "jpg";
+    const c = rasterize(design.W*scale, design.H*scale, (ctx, ss) => drawDesign(ctx, design, scale*ss, transparent), jpg && transparent);
+    return c.toBlob(b => download(b, fileBase() + sfx + "." + kind), jpg ? "image/jpeg" : "image/png", 0.95);
+  }
+  const st = design.stacks[ui.selected], wPx = 1080 * scale, H = stackHeight(st), name = fileBase() + `_shape${ui.selected+1}` + sfx;
+  if (kind === "shape-svg") return download(new Blob([shapeSvg(design, st, wPx)], { type:"image/svg+xml" }), name + ".svg");
+  if (kind === "shape-png"){
+    const S = wPx / BRAND.W0;
+    const c = rasterize(wPx, wPx * H / BRAND.W0, (ctx, ss) => drawShape(ctx, design, st, S*ss), false);
+    c.toBlob(b => download(b, name + ".png"), "image/png");
+  }
+}
+
+/* ---------- recipes ---------- */
+function sanitizeRecipe(o){
+  if (!o || o.tool !== "vaagdevi-pattern-generator") throw new Error("Not a Vaagdevi recipe");
+  const pal = BRAND.palettes[o.palette] ? o.palette : "purple";
+  const fin = (v, d) => isFinite(+v) ? +v : d, st5 = v => Math.max(1, Math.min(5, Math.round(fin(v,1))));
+  const W = clampInt(o.format && o.format.w, 200, 4000), H = clampInt(o.format && o.format.h, 200, 4000);
+  const fid = FORMATS.some(f => f.id === (o.format && o.format.id)) ? o.format.id : "custom";
+  const stacks = (Array.isArray(o.stacks) ? o.stacks : []).slice(0, 4).map(s => ({
+    pattern: s.pattern === "extended" ? "extended" : "expanding", n: Math.max(1, Math.min(14, Math.round(fin(s.n,5)))),
+    from: st5(s.from), to: st5(s.to), size: Math.max(10, fin(s.size, W)), rot: fin(s.rot, 0),
+    x: fin(s.x, W/2), y: fin(s.y, H/2), mx: !!s.mx, my: !!s.my }));
+  if (!stacks.length) throw new Error("Recipe has no shapes");
+  const tz = o.textZone && ["x","y","w","h"].every(k => isFinite(+o.textZone[k])) ? { x:+o.textZone.x, y:+o.textZone.y, w:+o.textZone.w, h:+o.textZone.h } : null;
+  return { W, H, formatId: fid, mode: MODES[o.mode] ? o.mode : "informative", palette: pal,
+           bg: Math.max(0, Math.min(5, Math.round(fin(o.bg, 0)))), seed: clampInt(o.seed, 1, 999999),
+           edited: !!o.edited, textZone: tz, split: !!o.split, stacks };
+}
+function loadRecipeText(text, name){
+  let obj;
+  if (/\.svg$/i.test(name) || text.trim().startsWith("<")){
+    const m = text.match(/<metadata[^>]*id="vaagdevi-recipe"[^>]*>([\s\S]*?)<\/metadata>/);
+    if (!m) throw new Error("This SVG has no Vaagdevi recipe inside");
+    obj = JSON.parse(m[1]);
+  } else obj = JSON.parse(text);
+  design = sanitizeRecipe(obj);
+  ui.formatId = design.formatId; ui.mode = design.mode; ui.palette = design.palette; ui.seed = design.seed; ui.selected = 0;
+  if (design.formatId === "custom"){ ui.customW = design.W; ui.customH = design.H; $("customW").value = design.W; $("customH").value = design.H; }
+  $("seed").value = ui.seed;
+  renderAll(); newVariations(); toast("Opened " + name);
+}
+
+function toast(msg){ const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), 1800); }
+
+/* ---------- events ---------- */
+document.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.f){ ui.formatId = b.dataset.f; regenerate(); }
+  else if (b.dataset.m){ ui.mode = b.dataset.m; regenerate(); }
+  else if (b.dataset.p){ ui.palette = b.dataset.p; regenerate(); }
+  else if (b.dataset.bg !== undefined){ ui.bgChoice = b.dataset.bg === "auto" ? "auto" : +b.dataset.bg; regenerate(); }
+  else if (b.dataset.pt){ ui.patternPref = b.dataset.pt; regenerate(); }
+  else if (b.dataset.s !== undefined){ ui.selected = +b.dataset.s; renderTune(); renderOverlay(); }
+  else if (b.dataset.add){
+    const src = design.stacks[ui.selected];
+    design.stacks.push({ ...src, x: src.x + design.W*0.15, y: src.y + design.H*0.1, rot: src.rot + 90, mx: !src.mx });
+    ui.selected = design.stacks.length - 1; renderTune(); edited();
+  }
+  else if (b.dataset.del){ design.stacks.splice(ui.selected, 1); ui.selected = 0; renderTune(); edited(); }
+  else if (b.dataset.col){ design.stacks[ui.selected][b.dataset.col] = +b.dataset.v; renderTune(); edited(); }
+  else if (b.id === "t_flip"){ const st = design.stacks[ui.selected]; [st.from, st.to] = [st.to, st.from]; renderTune(); edited(); }
+  else if (b.dataset.export){ doExport(b.dataset.export); }
+});
+$("btnShuffle").onclick = () => { ui.seed = 1 + Math.floor(Math.random()*999998); regenerate(); };
+$("btnMore").onclick = newVariations;
+$("seed").onchange = () => { ui.seed = clampInt($("seed").value, 1, 999999); regenerate(); };
+$("customW").onchange = () => { ui.customW = $("customW").value; regenerate(); };
+$("customH").onchange = () => { ui.customH = $("customH").value; regenerate(); };
+$("ovSafe").onchange = renderOverlay;
+$("vars").addEventListener("click", e => { const v = e.target.closest(".var"); if (v){ ui.seed = +v.dataset.seed; regenerate(false); } });
+$("tune").addEventListener("input", e => {
+  const t = e.target, st = design.stacks[ui.selected];
+  if (t.dataset.k){ st[t.dataset.k] = +t.value; const o = $("o_" + t.dataset.k);
+    if (o) o.textContent = ({ size: v => Math.round(v/Math.max(design.W,design.H)*100)+"%", rot: v => (+v).toFixed(1)+"°" }[t.dataset.k] || (v => Math.round(v)))(+t.value); }
+  else if (t.id === "t_mx") st.mx = t.checked;
+  else if (t.id === "t_my") st.my = t.checked;
+  else if (t.id === "t_pattern"){ st.pattern = t.value; renderTune(); }
+  edited(); renderOverlay();
+});
+$("btnSave").onclick = () => download(new Blob([JSON.stringify(recipeOf(design), null, 2)], { type:"application/json" }), fileBase() + ".json");
+$("btnOpen").onclick = () => $("fileOpen").click();
+$("fileOpen").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try { loadRecipeText(await f.text(), f.name); } catch(err){ toast("Couldn't open: " + err.message); }
+};
+
+// drag to move shapes
+(function(){
+  const art = $("art"); let drag = null;
+  const toCanvas = ev => { const r = art.getBoundingClientRect(); return [(ev.clientX - r.left) / r.width * design.W, (ev.clientY - r.top) / r.height * design.H]; };
+  art.addEventListener("pointerdown", ev => {
+    const [x, y] = toCanvas(ev), hit = topmostAt(prepare(design), x, y);
+    if (hit && hit.si !== ui.selected){ ui.selected = hit.si; renderTune(); }
+    const st = design.stacks[ui.selected];
+    drag = { x, y, sx: st.x, sy: st.y }; art.setPointerCapture(ev.pointerId); art.classList.add("drag");
+  });
+  art.addEventListener("pointermove", ev => {
+    if (!drag) return;
+    const [x, y] = toCanvas(ev), st = design.stacks[ui.selected];
+    st.x = drag.sx + (x - drag.x); st.y = drag.sy + (y - drag.y);
+    design.edited = true; renderArt();
+  });
+  const end = () => { if (!drag) return; drag = null; art.classList.remove("drag"); renderTune(); renderStatus(); };
+  art.addEventListener("pointerup", end); art.addEventListener("pointercancel", end);
+})();
+window.addEventListener("resize", () => design && fitArt());
+
+regenerate();
+</script>
+</body>
+</html>
