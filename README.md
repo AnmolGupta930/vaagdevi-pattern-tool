@@ -30,6 +30,6 @@ The **…** menu saves a design and opens it again later. It also opens any SVG 
 |---|---|
 | `vaagdevi-pattern-tool.html` | The tool (a single self-contained file) |
 | `index.html` | Redirects the Pages link to the tool |
-| `brand-source/` | The original curve SVGs exported from Figma |
+| `brand-source/` | The original curve and logo SVGs exported from Figma |
 | `fonts/` | Marcellus and Onest with their licences (already built into the tool, no install needed) |
 | `CONCEPT.md` | Concept, decisions, risks and build notes |
