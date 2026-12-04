@@ -1,6 +1,6 @@
 # Vaagdevi Pattern Generator: Concept and Risks
 
-Status: concept agreed, nothing built yet. Decisions are in section 0. Source: Figma "Dev-Canvas", Section 1 (node 1672-514).
+Status: built. Text and the new interface were added on 2026-12-04 (section 5c). Decisions are in section 0. Source: Figma "Dev-Canvas", Section 1 (node 1672-514).
 The original curve SVGs pulled from Figma are saved in `brand-source/`. The Figma download links expire after 7 days; these local copies don't.
 
 ---
@@ -12,7 +12,7 @@ The original curve SVGs pulled from Figma are saved in `brand-source/`. The Figm
 | 2 | Mixing / order | Purple and blue are **never mixed** in one design. The ramp order **may be flipped** (dark at the top). |
 | 3 | Rotation | **Any angle** is allowed. |
 | 4 | Output sizes | IG post 1080×1350 · IG square 1080×1080 · Story/Reel 1080×1920 · LinkedIn post 1200×1200 (assumed square; 1200×627 landscape could be added) · Web banner 1920×1080. Custom size is kept as an extra option. **No print sizes.** |
-| 5 | Scope | **Backgrounds and shapes only.** There is no text, logo or photo. "Shapes" means the motif can also be exported on its own with a transparent background. |
+| 5 | Scope | **Backgrounds and shapes only.** There is no logo or photo. (Heading and body text were added on 2026-12-04.) "Shapes" means the motif can also be exported on its own with a transparent background. |
 | 6 | Export | **SVG and PNG**, plus JPG for social, as in the original brief. There is no flattened SVG and no batch ZIP in v1. |
 | 7 | Name | **Vaagdevi**. Used in the tool title and in file names (`vaagdevi_ig-post_informative_purple_s4821.png`). |
 
@@ -203,6 +203,16 @@ BRAND = {
   - A band's straight cut end must never show, except in the Reveal "split" layout, which uses it on purpose as in the Figma frame.
 - **Paint order:** lower bands are painted over upper ones. Figma's layer order differs for one band, which only decides which colour sits in the sub-unit overlaps, not the shapes.
 - **Test results:** 360/360 generated designs (3 styles × 5 sizes × 2 colours × 12 seeds) pass every check, in 66 ms or less each. Exports: SVG valid, PNG/JPG at the correct size, sampled pixels 100% brand colours, raster matches vector geometry, and the recipe round-trips through SVG metadata.
+
+## 5c. Text and new interface (2026-12-04)
+- **Type, from Figma frame 1732:2436 (1080 px wide):** heading Marcellus 94.769 px, line height 0.9, tracking −3%, `#1C1351`. Body Onest 40.597 px, line height 1.25, tracking −2%, `#151515`. Both fonts use the SIL Open Font License, so they can be embedded.
+- **Text is exported as outlines**, so it looks the same in every app with no fonts installed. It can't be retyped in Figma or Illustrator; reopen the SVG in this tool to edit the words.
+- **No ₹ sign:** neither font has one. The tool shows a warning.
+- **Not added:** the example frame also uses an off-white background and a purple outside the 10 confirmed colours.
+- **Interface:** layout, panels, sliders and transitions follow light-stroke-rail.vercel.app, from its measured styles.
+- **Same number, same design:** a design number now always gives the same result for the same settings and text. Numbers from v1 can give a different design; saved v1 files still open unchanged.
+- **Correction to 5b:** only three of the four Figma motifs had been compared at that point. The fourth (blue Extended) has now been checked and matches within 0.0023%.
+- **Test results:** 480/480 designs (3 styles × 5 sizes × 2 colours × 8 seeds, with and without text) pass every check.
 
 ## 6. Build phases
 1. **Core engine:** normalise bands A and B, render the Expanding and Extended recipes matched against Figma, export SVG/PNG/JPG.
