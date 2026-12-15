@@ -182,11 +182,9 @@ function renderEdit(){
       + (im.tint !== "none" ? slider("amt", "Strength", 0, 90, 1, Math.round(im.amount*100)) : "")
       + `<div class="two" style="margin-top:8px"><button class="btn" data-act="pickPhoto">Replace</button><button class="btn danger" data-act="delPhoto">Remove</button></div>`;
 
-  if (design.art){
-    $("shapeCtl").innerHTML = `<p class="hint">This card uses the exact curves from the Figma file. Colours follow the palette. Pick a style, pattern or background on the left, or shuffle, to make a new pattern instead.</p>`;
-    $("posCtl").innerHTML = `<p class="hint">${design.image ? "Your image fills the photo spots. Use Zoom and the sliders above to frame it." : "Upload an image to fill the photo spots."}</p>`;
-    return;
-  }
+  // a Figma card keeps its own curves: no shape or position controls
+  $("shapeCtl").parentNode.hidden = $("posCtl").parentNode.hidden = !!design.art;
+  if (design.art) return;
   const i = shapeIdx(), st = design.stacks[i], M = Math.max(design.W, design.H);
   const cols = k => `<div class="row"><label>${k==="from"?"First colour":"Last colour"}</label><div class="sws">${steps.map((c,j)=>`<button class="s ${st[k]===j+1?"on":""}" data-col="${k}" data-v="${j+1}" style="background:${c}" aria-label="${c}" title="${c}"></button>`).join("")}</div></div>`;
   $("shapeCtl").innerHTML = `<div class="seg" style="margin-bottom:8px">${design.stacks.map((_,j)=>`<button data-s="${j}" class="${j===i?"on":""}">Shape ${j+1}</button>`).join("")}${design.stacks.length<4?`<button data-act="addShape" title="Add a shape" aria-label="Add a shape">+</button>`:""}</div>`
