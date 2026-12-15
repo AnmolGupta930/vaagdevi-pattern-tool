@@ -157,7 +157,7 @@ textarea.field{resize:vertical;min-height:62px;margin:10px 0 6px;line-height:1.4
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 /* All cards gallery */
-#gallery{position:absolute;inset:76px 0 0 0;overflow:auto;padding:4px 28px 40px;padding-right:calc(var(--R) + 4px);transition:padding .22s var(--ease)}
+#gallery{position:absolute;inset:48px 0 0 0;overflow:auto;padding:0 28px 40px;padding-right:calc(var(--R) + 4px);transition:padding .22s var(--ease)}
 body.gal #area,body.gal .pill,body.gal #chip{visibility:hidden}
 .gtop{position:sticky;top:0;z-index:2;background:#fff;padding:14px 0 0;margin-bottom:20px;border-bottom:1px solid var(--line)}
 .ghead{display:flex;align-items:center;gap:16px;margin-bottom:12px}
@@ -183,7 +183,7 @@ body.gal #area,body.gal .pill,body.gal #chip{visibility:hidden}
 .card small{font-size:12px;color:var(--mut);padding:0 2px}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.card .cv:empty::after{animation:none}}
-@media (max-width:1000px){#gallery{padding:4px 12px 40px}}
+@media (max-width:1000px){#gallery{padding:0 12px 40px}}
 @media (max-width:600px){.gtitle p{display:none}.ghead{margin-bottom:8px}}
 @media (max-width:600px){.pill [data-act=gallery] span{display:none}.pill [data-act=gallery]{padding:0 10px}}
 </style>
