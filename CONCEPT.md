@@ -214,6 +214,16 @@ BRAND = {
 - **Correction to 5b:** only three of the four Figma motifs had been compared at that point. The fourth (blue Extended) has now been checked and matches within 0.0023%.
 - **Test results:** 480/480 designs (3 styles × 5 sizes × 2 colours × 8 seeds, with and without text) pass every check.
 
+## 5d. All cards, images and logo (2026-12-15)
+- **All cards:** 22 templates in 5 groups (Social 7, Covers 6, Banners 3, Signage 2, Print 4), laid out from the Figma file Dev-Canvas, section 1827:1345. Each card is generated with the current style, colours and design number. If that number gives a card with brand warnings, the tool tries up to two more numbers and keeps the cleanest. Clicking a card loads it for editing at its own size.
+- **Not included:** the lanyard (3402 × 76) and photo frames (such as the ID card photo).
+- **Fonts in templates:** Figma's Larken italic accent words (a paid font) are set in Marcellus. Two more Onest weights were embedded as outlines: Title (500) and Label (700, capitals).
+- **Logo:** the lockup (node 1827:1771) and the mark (node 1732:2465), exact vectors in `brand-source/`.
+- **Image:** resized to at most 2400 px. It is embedded in saved files and SVGs, but kept out of the undo history to save memory.
+- **Clear space:** the generator now keeps a separate box clear around each text block and the logo, instead of one big box. Overlap is scored by how much, not just yes or no. Informative's 18% minimum pattern size drops to as low as 8% as text and logo fill the canvas.
+- **Readable on photos:** text and logo colours are checked against the photo pixels under them, including the colour wash.
+- **Test results:** 44 template cards (22 × 2 numbers) in purple Informative: 39 with no warnings, 5 with only "one colour shows". Blue Informative: 19/22 clean. Reveal (purple) and Immersive (blue): 11/11 sampled templates clean in each. Image (background and in-shape), logo drag and resize, undo, PNG = preview, SVG and JSON round trips, phone width: all pass, no console errors.
+
 ## 6. Build phases
 1. **Core engine:** normalise bands A and B, render the Expanding and Extended recipes matched against Figma, export SVG/PNG/JPG.
 2. **Formats + modes:** the 5 size presets plus custom, the three mode templates with guardrails, safe-zone overlays, white or tinted background.
