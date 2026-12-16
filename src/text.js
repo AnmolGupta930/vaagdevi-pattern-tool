@@ -24,41 +24,104 @@ function lineWidth(t, str){
   return w * t.size / f.upm + Math.max(0, c.length - 1) * lsOf(t) * t.size;
 }
 function layoutText(t){
-  const f = FONTS[t.kind], lines = [];
-  for (const para of shown(t).split("\n")){
-    let cur = "";
+  const f = FONTS[t.kind], lines = [], src = shown(t);
+  let p = 0;   // each line keeps the offset of its first character in the text, for highlights
+  for (const para of src.split("\n")){
+    let cur = "", o = p, q = p;
     for (const word of para.split(" ")){
       const next = cur === "" ? word : cur + " " + word;
-      if (cur !== "" && lineWidth(t, next) > t.w){ lines.push(cur); cur = word; } else cur = next;
+      if (cur !== "" && lineWidth(t, next) > t.w){ lines.push([cur, o]); cur = word; o = q; } else { if (cur === "") o = q; cur = next; }
+      q += word.length + 1;
     }
-    lines.push(cur);
+    lines.push([cur, o]); p += para.length + 1;
   }
   const cap = f.cap / f.upm * t.size, lh = lhOf(t) * t.size;
-  const out = lines.map((s, i) => {
+  const out = lines.map(([s, o], i) => {
     const w = lineWidth(t, s);
-    return { s, w, x: t.x + (t.align === "center" ? (t.w - w)/2 : t.align === "right" ? t.w - w : 0), base: t.y + cap + i*lh };
+    return { s, o, w, x: t.x + (t.align === "center" ? (t.w - w)/2 : t.align === "right" ? t.w - w : 0), base: t.y + cap + i*lh };
   });
   return { lines: out, cap, h: cap + (lines.length - 1) * lh };
 }
-// One compound path per text block
-function textPath(t){
-  const f = FONTS[t.kind], k = t.size / f.upm, ls = lsOf(t) * t.size, n = v => +v.toFixed(2);
-  let d = "";
-  for (const L of layoutText(t).lines){
-    let x = L.x, prev = "";
-    for (const ch of [...L.s]){
-      if (prev) x += (f.kern.get(prev+ch) || 0) * k + ls;
-      const g = glyphOf(f, ch);
-      let cmd = "", i = 0;
-      for (const tok of g[1].match(/[A-Z]|-?\d+/g) || []){
-        if (/[A-Z]/.test(tok)){ cmd = tok; i = 0; d += tok; continue; }
-        const isX = cmd === "H" || (cmd !== "V" && i % 2 === 0);
-        d += (i ? " " : "") + n(isX ? x + tok*k : L.base + tok*k); i++;
-      }
-      x += g[0] * k; prev = ch;
-    }
+// Where each character of a line starts and how far it advances
+function lineGlyphs(t, L){
+  const f = FONTS[t.kind], k = t.size / f.upm, ls = lsOf(t) * t.size, out = [];
+  let x = L.x, prev = "";
+  for (const ch of [...L.s]){
+    if (prev) x += (f.kern.get(prev+ch) || 0) * k + ls;
+    const g = glyphOf(f, ch); out.push({ ch, x, adv: g[0]*k, g }); x += g[0]*k; prev = ch;
   }
+  return out;
+}
+// One compound path per text block; part "plain" or "mark" keeps only unhighlighted or highlighted characters
+function textPath(t, part){
+  const f = FONTS[t.kind], k = t.size / f.upm, n = v => +v.toFixed(2);
+  let d = "";
+  for (const L of layoutText(t).lines) lineGlyphs(t, L).forEach(({ x, g }, i) => {
+    if (part && (part === "mark") !== marked(t, L.o + i)) return;
+    let cmd = "", j = 0;
+    for (const tok of g[1].match(/[A-Z]|-?\d+/g) || []){
+      if (/[A-Z]/.test(tok)){ cmd = tok; j = 0; d += tok; continue; }
+      const isX = cmd === "H" || (cmd !== "V" && j % 2 === 0);
+      d += (j ? " " : "") + n(isX ? x + tok*k : L.base + tok*k); j++;
+    }
+  });
   return d;
+}
+
+/* ---------- highlights: words of a text block set on a box ----------
+   t.marks = [[start, end], ...] in t.text. The colour is one per design (design.hl), so highlights never use two colours. */
+const marked = (t, i) => (t.marks || []).some(([a, b]) => i >= a && i < b);
+const HL = { padX: 0.05, top: 0, bottom: 0.19 };   // the box beyond the words, in font sizes (from the Figma swan banner): sides, above the capitals, below the baseline
+function markRects(t){
+  if (!t.marks || !t.marks.length) return [];
+  const L = layoutText(t), out = [], p = HL.padX*t.size;
+  for (const l of L.lines){
+    const runs = []; let run = null;
+    lineGlyphs(t, l).forEach((g, i) => {
+      if (!marked(t, l.o + i)){ run = null; return; }
+      if (g.ch === " ") return;   // spaces inside a phrase keep the box going, spaces at its ends don't widen it
+      if (!run) runs.push(run = { x0: g.x, x1: g.x + g.adv }); else run.x1 = g.x + g.adv;
+    });
+    for (const r of runs) out.push({ x: r.x0 - p, w: r.x1 - r.x0 + 2*p, y: l.base - L.cap - HL.top*t.size, h: L.cap + (HL.top + HL.bottom)*t.size });
+  }
+  return out;
+}
+function hlColour(design){
+  const c = design.hl && design.hl.color;
+  if (c !== undefined && c !== "auto") return hex(design, c);
+  return hex(design, typeof design.bg === "number" && design.bg >= 4 ? 2 : 4);
+}
+function hlInk(design){
+  const k = design.hl && design.hl.ink, box = hlColour(design);
+  if (k === "ink") return INK;
+  if (k !== undefined && k !== "auto") return hex(design, k);
+  const dark = hex(design, 5);
+  return contrast(BRAND.white, box) >= contrast(dark, box) ? BRAND.white : dark;
+}
+// Keep marks on the same words while the text is edited: shift them by what changed between the old and the new text
+function retext(t, text){
+  if (t.marks && t.marks.length && text !== t.text){
+    const a = t.text; let p = 0; while (p < a.length && p < text.length && a[p] === text[p]) p++;
+    let s = 0; while (s < a.length - p && s < text.length - p && a[a.length-1-s] === text[text.length-1-s]) s++;
+    const endOld = a.length - s, d = text.length - a.length, mv = i => i <= p ? i : i >= endOld ? i + d : p;
+    t.marks = t.marks.map(([x, y]) => [mv(x), mv(y)]).filter(([x, y]) => y > x);
+    if (!t.marks.length) delete t.marks;
+  }
+  t.text = text;
+}
+// Mark the whole words a selection touches, or unmark them when they are all marked already
+function toggleMark(t, a, b){
+  const w = c => /\S/.test(c || "");
+  while (a > 0 && w(t.text[a-1])) a--; while (b < t.text.length && w(t.text[b])) b++;
+  while (a < b && !w(t.text[a])) a++; while (b > a && !w(t.text[b-1])) b--;
+  if (b <= a) return false;
+  const all = [...Array(b - a).keys()].every(i => !w(t.text[a+i]) || marked(t, a+i));
+  const on = new Set(); for (const [x, y] of t.marks || []) for (let i = x; i < y; i++) on.add(i);
+  for (let i = a; i < b; i++) all ? on.delete(i) : on.add(i);
+  const ms = []; [...on].sort((x, y) => x - y).forEach(i => { const m = ms[ms.length-1]; if (m && m[1] === i) m[1]++; else ms.push([i, i+1]); });
+  const joined = []; for (const m of ms){ const l = joined[joined.length-1]; if (l && !/\S/.test(t.text.slice(l[1], m[0]))) l[1] = m[1]; else joined.push(m); }
+  if (joined.length) t.marks = joined; else delete t.marks;
+  return true;
 }
 function textBox(t){ const L = layoutText(t); return { x:t.x, y:t.y, w:t.w, h:L.h, lines:L.lines }; }
 

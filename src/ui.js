@@ -135,22 +135,56 @@ function renderOverlay(){
 function renderStatus(){
   let v = [...textWarnings(design), ...logoWarnings(design), ...violations(design, analyze(design))], el = document.createElement("span");
   if (design.art) v = v.filter(m => / has no /.test(m));   // a Figma card is the brand's own layout: only flag letters the font can't draw
+  v = [...teamWarnings(design), ...v];
   el.textContent = v.length ? v[0] + (v.length > 1 ? ` (+${v.length-1} more)` : "") : "✓ On brand";
   el.className = v.length ? "warn" : ""; el.title = v.join("\n");
   $("chip").replaceChildren(el);
 }
 
+// The team's copy rules
+function teamWarnings(design){
+  const v = [], texts = (design.texts || []).filter(t => t.text.trim()), short = s => s.trim().split("\n")[0].slice(0, 24);
+  const heads = texts.filter(t => t.kind === "heading");
+  for (const t of heads) if (/[A-Z].*[A-Z]/.test(t.text) && t.text === t.text.toUpperCase()) v.push(`Write “${short(t.text)}” in sentence or title case. Headings are never all capitals.`);
+  for (const t of texts) if (t.kind !== "body" && /\bvistar\b(?!\.| university)/i.test(t.text)) v.push("Outside body copy, VISTAR is shown as the logo, not typed.");
+  for (const t of texts) if (/[^.]\.(\s|$)/.test(t.text)) v.push(`Remove the full stop in “${short(t.text)}”.`);
+  const big = Math.max(0, ...heads.map(t => t.size));
+  if (heads.length && texts.some(t => t.kind === "title" && t.size >= big*0.6)) v.push("Use one font for headers: the heading font only.");
+  // one colour for copy: white, ink and highlighted words don't count
+  const cols = [];   // colours a hair apart count as one
+  for (const t of texts.filter(t => !t.hl)){
+    const c = inkOf(design, t).hex.toLowerCase();
+    if (["#ffffff", "#f6fcfd", INK.toLowerCase()].includes(c) || cols.some(k => contrast(k, c) < 1.15)) continue;
+    cols.push(c);
+  }
+  if (cols.length > 1) v.push("Use one colour for copy. For hierarchy use an accent or lower the opacity.");
+  return [...new Set(v)];
+}
 function logoWarnings(design){
   if (!design.logo) return [];
   const r = logoRect(design.logo), v = [];
   if (r.x < 0 || r.y < 0 || r.x + r.w > design.W || r.y + r.h > design.H) v.push("The logo runs off the canvas.");
   if (logoInk(design).worst < 3) v.push("The logo is hard to see here. Move it or change its colour.");
+  // a highlight box has to stand out from what it sits on
+  const prep = prepare(design), box = hlColour(design);
+  if (texts.some(t => t.marks && markRects(t).some(r => contrast(colourAt(design, prep, r.x + r.w/2, r.y - 4), box) < 1.25 && contrast(colourAt(design, prep, r.x - 4, r.y + r.h/2), box) < 1.25)))
+    v.push("The highlight box blends into the background. Pick another highlight colour.");
   return v;
 }
 const FMTV = { lgh:v=>Math.round(v)+" px", zoom:v=>Math.round(v)+"%", px:v=>Math.round(v), py:v=>Math.round(v), amt:v=>Math.round(v)+"%", tsize:v=>Math.round(v)+" px", tw:v=>Math.round(v)+" px", n:v=>v, size:v=>Math.round(v/Math.max(design.W,design.H)*100)+"%", rot:v=>Math.round(v)+"°", x:v=>Math.round(v), y:v=>Math.round(v) };
 function slider(k, label, min, max, step, val){
   const p = Math.max(0, Math.min(1, (val-min)/(max-min)));
   return `<div class="row"><label for="r_${k}">${label}</label><div class="sl" style="--p:${p}"><b>${FMTV[k](val)}</b><input type="range" id="r_${k}" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${val}"></div></div>`;
+}
+// Highlight: mark words of the text, the tool draws the box. One box colour for the whole design.
+function hlControls(t, steps){
+  const any = (design.texts || []).some(x => x.marks && x.marks.length), h = design.hl || {}, cur = h.color === undefined ? "auto" : h.color;
+  const sw = [...(typeof cur === "string" && cur[0] === "#" ? [[cur, hex(design, cur)]] : []), ...steps.map((c, i) => [i+1, c])];
+  return `<div class="lab">Highlight</div><div class="two"><button class="btn" data-act="markSel" title="Select words in the text box above, then press this">Highlight words</button>`
+    + `<button class="btn" data-act="clearMarks" ${t.marks && t.marks.length ? "" : "disabled"}>Remove</button></div>`
+    + (any ? `<div class="sws" style="margin-top:8px"><button class="s txt ${cur==="auto"?"on":""}" data-hc="auto" title="Picks a box colour for you">Auto</button>`
+      + sw.map(([v, c]) => `<button class="s ${cur===v?"on":""}" data-hc="${v}" style="background:${c}" aria-label="Highlight colour ${c}" title="${c}"></button>`).join("") + `</div>`
+      : `<p class="hint">Select words in the text box, then press Highlight words.</p>`);
 }
 function renderEdit(){
   const t = selText(), u = unit(), steps = BRAND.palettes[design.palette].steps;
@@ -161,7 +195,8 @@ function renderEdit(){
       + `<div class="row"><label>Align</label><div class="seg">${["left","center","right"].map(a => `<button data-al="${a}" class="${t.align===a?"on":""}" aria-label="Align ${a}">${ICON[a]}</button>`).join("")}</div></div>`
       + `<div class="lab">Colour</div><div class="sws"><button class="s txt ${t.color==="auto"?"on":""}" data-tc="auto" title="Picks the readable colour for you">Auto</button>`
       + [["ink",INK],[0,BRAND.white],...steps.map((c,i)=>[i+1,c])].map(([v,c]) => `<button class="s ${t.color===v?"on":""}" data-tc="${v}" style="background:${c}" aria-label="Text colour ${c}" title="${c}"></button>`).join("")
-      + `</div><button class="btn wide danger" data-act="delText">Delete text</button>`;
+      + `</div>` + hlControls(t, steps)
+      + `<button class="btn wide danger" data-act="delText">Delete text</button>`;
     $("tText").value = t.text;
   } else $("textCtl").innerHTML = `<p class="hint">${design.texts.length ? "Click text on the canvas to edit it." : "Add text, then drag it anywhere. Double-click it to type."}</p>`;
 
@@ -227,7 +262,7 @@ function addText(kind){
   finishEdit();
   const T = TYPE[kind], u = unit(), { W, H } = design, size = T.size*u;
   const zone = design.mode === "informative" && design.textZone, above = design.texts.filter(t => t.kind !== kind).pop();
-  const t = { id:"t"+Date.now().toString(36), kind, text: { heading:"Your heading here", title:"Your title here", body:"Add your body text here.", label:"Label" }[kind],
+  const t = { id:"t"+Date.now().toString(36), kind, text: { heading:"Your heading here", title:"Your title here", body:"Add your body text here", label:"Label" }[kind],
               size, w:Math.min(T.width*u, W*0.84), x:98/1080*W, y:436/1350*H, align:"left", color:"auto" };
   if (zone && !design.texts.length){ t.x = Math.max(t.x, zone.x*W); t.y = (zone.y + 0.04)*H; t.w = Math.min(t.w, (zone.x+zone.w)*W - t.x); }
   if (above){
@@ -240,7 +275,7 @@ function startEdit(t, all){
   finishEdit(); editing = t.id; sel = { type:"text", id:t.id };
   const ta = document.createElement("textarea");
   ta.id = "editor"; ta.value = t.text; ta.spellcheck = false; ta.setAttribute("aria-label", "Edit text"); $("art").append(ta);
-  ta.oninput = () => { t.text = ta.value; placeEditor(); const p = $("tText"); if (p) p.value = t.text; };
+  ta.oninput = () => { retext(t, ta.value); placeEditor(); const p = $("tText"); if (p) p.value = t.text; };
   ta.onblur = finishEdit;
   ta.onkeydown = e => { e.stopPropagation(); if (e.key === "Escape") finishEdit(); };
   changed(); ta.focus({ preventScroll:true }); if (all) ta.select();
@@ -369,11 +404,13 @@ function sanitizeRecipe(o){
   return { W, H, formatId: fid, mode: MODES[o.mode] ? o.mode : "informative", palette: pal,
            bg: art && typeof o.bg === "string" && HEX.test(o.bg) ? o.bg : Math.max(0, Math.min(5, Math.round(fin(o.bg, 0)))), seed: clampInt(o.seed, 1, 999999), ...(art ? { art } : {}),
            edited: !!o.edited, textZone: tz, split: !!o.split, stacks,
+           ...(o.hl && typeof o.hl === "object" ? { hl: { color: col(o.hl.color, ["auto",1,2,3,4,5]), ink: col(o.hl.ink, ["auto","ink",0,1,2,3,4,5]) } } : {}),
            texts: (Array.isArray(o.texts) ? o.texts : []).slice(0, 12).filter(t => t && Object.hasOwn(TYPE, t.kind) && typeof t.text === "string").map((t, i) => ({
              id: /^t\w{1,20}$/.test(t.id) ? t.id : "t" + i, kind: t.kind, text: t.text.slice(0, 2000), x: fin(t.x, 0), y: fin(t.y, 0),
              w: Math.max(40, fin(t.w, W*0.7)), size: Math.max(8, Math.min(1500, fin(t.size, 60))),
              align: ["left","center","right"].includes(t.align) ? t.align : "left",
              color: col(t.color, ["ink",0,1,2,3,4,5]),
+             ...(Array.isArray(t.marks) ? (m => m.length ? { marks: m } : {})(t.marks.filter(m => Array.isArray(m) && m.length === 2 && m.every(Number.isInteger) && m[0] >= 0 && m[1] > m[0] && m[1] <= t.text.length).slice(0, 40).map(m => [m[0], m[1]])) : {}),
              ...(isFinite(t.lh) && t.lh !== null ? { lh: Math.max(0.6, Math.min(3, +t.lh)) } : {}), ...(isFinite(t.ls) && t.ls !== null ? { ls: Math.max(-0.2, Math.min(0.5, +t.ls)) } : {}) })),
            logo: o.logo && Object.hasOwn(LOGO, o.logo.variant) ? { variant: o.logo.variant, x: fin(o.logo.x, 80), y: fin(o.logo.y, 80), h: Math.max(10, Math.min(3000, fin(o.logo.h, 100))),
              color: col(o.logo.color, ["auto","ink",0,1,2,3,4,5]), ...(o.logo.shield !== undefined && col(o.logo.shield, [0,1,2,3,4,5]) !== "auto" ? { shield: o.logo.shield } : {}) } : null,
@@ -401,9 +438,9 @@ function openGallery(){
   renderGallery(photo);
 }
 function closeGallery(){ const B = document.body.classList; B.remove("gal", "hideL", "hideR"); galleryPanels.forEach(c => B.add(c)); $("gallery").hidden = true; ++galleryRun; fitArt(); }
-// The Figma cards come first, then the templates that generate a pattern around their text
-const ALL_CARDS = [...ART.cards.map(c => ({ id:"art-"+c.id, art:c, name:c.name, cat:"fig-"+c.cat, w:c.w, h:c.h, photo:c.items.some(it => it[0] === "I") })), ...TEMPLATES];
-const CARD_CATS = { ...Object.fromEntries(Object.entries(ART_CATS).map(([k,n]) => ["fig-"+k, n])), ...TEMPLATE_CATS };
+// Only the Figma cards for now: the generated templates (src/templates.js) are kept but not listed
+const ALL_CARDS = ART.cards.map(c => ({ id:"art-"+c.id, art:c, name:c.name, cat:"fig-"+c.cat, w:c.w, h:c.h, photo:c.items.some(it => it[0] === "I") }));
+const CARD_CATS = Object.fromEntries(Object.entries(ART_CATS).map(([k,n]) => ["fig-"+k, n]));
 function renderGallery(){
   const photo = design.image ? design.image.id : Object.keys(IMGS).pop() || null;
   const list = ALL_CARDS.filter(T => galleryCat === "all" || T.cat === galleryCat);
@@ -436,6 +473,12 @@ const ACT = {
   toggleR(){ document.body.classList.toggle("hideR"); if (small()) document.body.classList.add("hideL"); },
   save(){ finishEdit(); download(new Blob([JSON.stringify(recipeOf(design, true), null, 2)], { type:"application/json" }), fileBase()+".json"); },
   open(){ $("fileOpen").click(); },
+  markSel(){
+    const t = selText(), ta = $("tText"); if (!t || !ta) return;
+    if (!toggleMark(t, ta.selectionStart, ta.selectionEnd)) return toast("Select one or more words in the text box first.");
+    changed(); commit(); redrawVars();
+  },
+  clearMarks(){ const t = selText(); if (!t) return; delete t.marks; changed(); commit(); redrawVars(); },
   delText(){ finishEdit(); const t = selText(); if (!t) return; design.texts = design.texts.filter(x => x !== t); sel = { type:"shape", i:0 }; changed(); commit(); redrawVars(); },
   addShape(){ const s = design.stacks[shapeIdx()]; design.stacks.push({ ...s, x:s.x+design.W*.15, y:s.y+design.H*.1, rot:s.rot+90, mx:!s.mx }); sel = { type:"shape", i:design.stacks.length-1 }; shapeEdit(); },
   delShape(){ design.stacks.splice(shapeIdx(), 1); sel = { type:"shape", i:0 }; shapeEdit(); },
@@ -495,6 +538,8 @@ document.addEventListener("click", e => {
   else if (d.pt2 !== undefined && im){ im.tint = d.pt2 === "none" ? "none" : +d.pt2; if (im.tint !== "none" && !im.amount) im.amount = 0.3; }
   else if (d.al && t) t.align = d.al;
   else if (d.tc && t) t.color = d.tc === "auto" || d.tc === "ink" ? d.tc : +d.tc;
+  else if (d.hc !== undefined){ const v = d.hc === "auto" || d.hc[0] === "#" ? d.hc : +d.hc; design.hl = { ...(design.hl || {}), color: v };
+    if (v === "auto" || typeof v === "number") design.hl.ink = "auto"; }
   else if (d.sp){ s.pattern = d.sp; if (d.sp === "expanding") s.n = Math.min(s.n, 14); design.edited = true; }
   else if (d.col){ s[d.col] = +d.v; design.edited = true; }
   else return;
@@ -502,7 +547,7 @@ document.addEventListener("click", e => {
 });
 $("panelR").addEventListener("input", e => {
   const r = e.target, k = r.dataset.k, t = selText(), s = design.stacks[shapeIdx()];
-  if (r.id === "tText" && t) t.text = r.value;
+  if (r.id === "tText" && t) retext(t, r.value);
   else if (k){
     const v = +r.value;
     const im = design.image;

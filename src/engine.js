@@ -346,7 +346,9 @@ function recipeOf(design, embed){
            format:{ id: design.formatId, w: design.W, h: design.H }, mode: design.mode, palette: design.palette,
            bg: design.bg, seed: design.seed, ...(design.art ? { art: design.art } : {}), edited: !!design.edited, textZone: design.textZone,
            texts: (design.texts || []).map(t => ({ id:t.id, kind:t.kind, text:t.text, x:num(t.x), y:num(t.y), w:num(t.w), size:num(t.size), align:t.align, color:t.color,
-                                                   ...(isFinite(t.lh) ? { lh:num(t.lh) } : {}), ...(isFinite(t.ls) ? { ls:num(t.ls) } : {}) })), split: !!design.split,
+                                                   ...(isFinite(t.lh) ? { lh:num(t.lh) } : {}), ...(isFinite(t.ls) ? { ls:num(t.ls) } : {}),
+                                                   ...(t.marks && t.marks.length ? { marks:t.marks.map(m => [...m]) } : {}) })), split: !!design.split,
+           ...(design.hl ? { hl: { ...design.hl } } : {}),
            logo: design.logo ? { variant:design.logo.variant, x:num(design.logo.x), y:num(design.logo.y), h:num(design.logo.h), color:design.logo.color, ...(design.logo.shield ? { shield:design.logo.shield } : {}) } : null,
            image: design.image ? { ...photoRecipe(design.image), ...(embed && IMGS[design.image.id] ? { src:IMGS[design.image.id].src, iw:IMGS[design.image.id].w, ih:IMGS[design.image.id].h } : {}) } : null,
            stacks: design.stacks.map(s => ({ pattern:s.pattern, n:s.n, from:s.from, to:s.to, size:num(s.size),
@@ -378,7 +380,11 @@ function svgString(design, { transparent = false, meta = true, sized = true, hid
     }
   });
   const prep = prepare(design);
-  for (const t of design.texts || []) if (t.id !== hide) s += `<path id="${t.kind}-${t.id}" fill="${inkOf(design, t, prep).hex}" d="${textPath(t)}"/>`;
+  for (const t of design.texts || []) if (t.id !== hide){
+    if (!(t.marks && t.marks.length)){ s += `<path id="${t.kind}-${t.id}" fill="${inkOf(design, t, prep).hex}" d="${textPath(t)}"/>`; continue; }
+    s += `<g id="${t.kind}-${t.id}">` + markRects(t).map(r => `<rect class="highlight" x="${num(r.x)}" y="${num(r.y)}" width="${num(r.w)}" height="${num(r.h)}" fill="${hlColour(design)}"/>`).join("")
+       + `<path fill="${inkOf(design, t, prep).hex}" d="${textPath(t, "plain")}"/><path fill="${hlInk(design)}" d="${textPath(t, "mark")}"/></g>`;
+  }
   if (design.logo) s += logoSvg(design, prep);
   return s + `</g></svg>`;
 }
@@ -411,7 +417,12 @@ function drawDesign(ctx, design, S, transparent){
   });
   ctx.setTransform(S,0,0,S,0,0);
   const prep = prepare(design);
-  for (const t of design.texts || []){ ctx.fillStyle = inkOf(design, t, prep).hex; ctx.fill(new Path2D(textPath(t))); }
+  for (const t of design.texts || []){
+    if (!(t.marks && t.marks.length)){ ctx.fillStyle = inkOf(design, t, prep).hex; ctx.fill(new Path2D(textPath(t))); continue; }
+    ctx.fillStyle = hlColour(design); for (const r of markRects(t)) ctx.fillRect(r.x, r.y, r.w, r.h);
+    ctx.fillStyle = inkOf(design, t, prep).hex; ctx.fill(new Path2D(textPath(t, "plain")));
+    ctx.fillStyle = hlInk(design); ctx.fill(new Path2D(textPath(t, "mark")));
+  }
   if (design.logo) paintLogo(ctx, design, S, prep);
   ctx.setTransform(1,0,0,1,0,0);
 }

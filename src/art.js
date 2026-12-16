@@ -9,7 +9,7 @@ const ART = (() => {
   A.byId = Object.fromEntries(A.cards.map(c => [c.id, c]));
   return A;
 })();
-const ART_CATS = { insta: "Instagram grid", banners: "Brand banners" };
+const ART_CATS = { insta: "Instagram grid", banners: "Brand banners", billboards: "Billboards", covers: "Social covers" };
 const ART2D = {}, artPath2D = i => ART2D[i] ||= new Path2D(ART.paths[i]);
 const NEUTRAL = new Set(["#ffffff", "#151515", "#f6fcfd"]);
 const artCard = design => design && design.art ? ART.byId[design.art] : null;
@@ -22,6 +22,7 @@ function nearestStep(h, steps){
 }
 // A colour from the Figma file: exact in the card's own palette, the same step of the ramp in the other one
 function artColour(design, h){
+  if (h[0] === "=") return h.slice(1);   // a colour that never changes (Saraswati)
   h = h.toLowerCase();
   const card = artCard(design);
   if (!card || card.pal === design.palette || NEUTRAL.has(h)) return h;
@@ -114,11 +115,18 @@ function artSample(design, x, y){
 function artTexts(card){
   const out = [], capOf = t => FONTS[t.kind].cap / FONTS[t.kind].upm * t.size;
   card.texts.forEach((b, i) => {
-    const t = { id: "t" + card.id.replace(/\W/g, "") + i, kind: b.kind, text: b.text, size: b.size, lh: b.lh, ls: b.ls, color: b.color, align: "left", x: 0, y: 0, w: 100 };
+    const t = { id: "t" + card.id.replace(/\W/g, "") + i, kind: b.kind, text: b.text, size: b.size, lh: b.lh, ls: b.ls, color: b.color, align: "left", x: 0, y: 0, w: 100, ...(b.marks ? { marks: b.marks.map(m => [...m]) } : {}) };
     const prev = out[out.length - 1];
     if (!b.cont){
-      const [x, y, w] = b.box, extra = b.auto === "W" ? w*0.25 + b.size : w*0.04;   // room for small width differences, so lines break where Figma breaks them
-      Object.assign(t, { align: b.align, y, w: w + extra, x: b.align === "right" ? x - extra : b.align === "center" ? x - extra/2 : x });
+      const [x, y, w, h] = b.box, put = extra => Object.assign(t, { align: b.align, y, w: w + extra, x: b.align === "right" ? x - extra : b.align === "center" ? x - extra/2 : x });
+      if (b.auto === "W") put(w*0.25 + b.size);   // a box that grows with its text: never wrap
+      else {
+        // a fixed width box: pick the width that gives as many lines as Figma's box is tall, so lines break where Figma breaks them
+        // the box is either trimmed to the capitals (n-1 line gaps and a cap height) or full lines: take the reading that is closer to whole
+        const trim = (h - capOf(t)) / (b.lh*b.size) + 1, full = h / (b.lh*b.size);
+        const want = b.lines || Math.max(1, Math.round(Math.abs(trim - Math.round(trim)) <= Math.abs(full - Math.round(full)) ? trim : full));
+        for (const k of [-0.01, 0, 0.01, 0.02, 0.04, 0.06, 0.08]){ put(w*k); if (layoutText(t).lines.length <= want) break; }
+      }
     } else {
       const L = layoutText(prev), last = L.lines[L.lines.length - 1];
       if (b.cont === "line") Object.assign(t, { x: prev.x, w: prev.w, align: prev.align, y: last.base + b.lh*b.size - capOf(t) });
@@ -135,6 +143,7 @@ function artDesign(card, palette, photo){
   const f = FORMATS.find(f => f.w === card.w && f.h === card.h && f.id !== "custom");
   const d = { W: card.w, H: card.h, formatId: f ? f.id : "custom", mode: "informative", palette, bg: card.bg, seed: 1, edited: false,
               textZone: null, split: false, stacks: [], art: card.id, texts: artTexts(card),
+              ...(card.hl ? { hl: { ...card.hl } } : {}),
               logo: card.logo ? { variant: card.logo.variant, x: card.logo.x, y: card.logo.y, h: card.logo.h, color: card.logo.color, ...(card.logo.shield ? { shield: card.logo.shield } : {}) } : null, image: null };
   if (photo && IMGS[photo] && card.items.some(it => it[0] === "I")) d.image = { id: photo, place: "background", shape: 0, fit: "cover", zoom: 1, x: 0, y: 0, tint: "none", amount: 0.3 };
   return d;

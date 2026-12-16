@@ -8,10 +8,11 @@ An offline tool that makes on-brand Vaagdevi pattern backgrounds, shapes, text a
 ## How to use
 1. Pick a **style**, **colour** and background in the left panel. Pick the **size** under the canvas.
 2. Press **Shuffle**, or click one of the variations.
-   - Or press **All cards**: 24 exact designs from the Figma file (Instagram grid and brand banners, in your palette and with your image), plus your pattern on 22 ready-made templates. Click one to edit it.
+   - Or press **All cards**: 22 exact designs from the Figma file (9 Instagram posts, 7 brand banners, 2 billboards and 4 LinkedIn and Facebook covers, in your palette and with your image). Click one to edit it. The status chip also checks the team copy rules (heading case, one header font, one copy colour, no full stops, VISTAR as the logo).
 3. Add text with **Heading**, **Title**, **Body** or **Label** in the right panel:
    - Drag to move it. It snaps to margins, the centre and other text (hold Alt to switch that off).
    - Double-click to type. Drag the right edge for width, or the corner for size.
+   - To highlight words, select them in the text box and press **Highlight words**. The tool draws the box behind them and keeps it on those words as you edit. Pick the box colour under it: one colour for every highlight in the design.
    - Text stays when you shuffle, and new designs leave clear space around it in the Informative style.
 4. Optional extras in the right panel:
    - **Image:** upload a photo (or drop it on the canvas). Show it as the background or inside a shape. Set fill or fit, zoom, position, and a colour wash in a brand colour.
