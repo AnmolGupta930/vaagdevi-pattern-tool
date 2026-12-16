@@ -136,6 +136,7 @@ function renderStatus(){
   let v = [...textWarnings(design), ...logoWarnings(design), ...violations(design, analyze(design))], el = document.createElement("span");
   if (design.art) v = v.filter(m => / has no /.test(m));   // a Figma card is the brand's own layout: only flag letters the font can't draw
   v = [...teamWarnings(design), ...v];
+  if (hasSlot(design) && !hasPhoto(design) && typeof design.slot !== "number") v.unshift("The gray area is for an image. Upload one, or pick a colour for it under Image.");
   el.textContent = v.length ? v[0] + (v.length > 1 ? ` (+${v.length-1} more)` : "") : "✓ On brand";
   el.className = v.length ? "warn" : ""; el.title = v.join("\n");
   $("chip").replaceChildren(el);
@@ -158,6 +159,10 @@ function teamWarnings(design){
     cols.push(c);
   }
   if (cols.length > 1) v.push("Use one colour for copy. For hierarchy use an accent or lower the opacity.");
+  // a highlight box has to stand out from what it sits on
+  const prep = prepare(design), box = hlColour(design), at = (x, y) => design.art ? artSample(design, x, y) : colourAt(design, prep, x, y);
+  if (texts.some(t => t.marks && markRects(t, hlPad(design)).some(r => contrast(at(r.x + r.w/2, r.y - 4), box) < 1.25 && contrast(at(r.x - 4, r.y + r.h/2), box) < 1.25)))
+    v.push("The highlight box blends into the background. Pick another highlight colour.");
   return [...new Set(v)];
 }
 function logoWarnings(design){
@@ -165,10 +170,6 @@ function logoWarnings(design){
   const r = logoRect(design.logo), v = [];
   if (r.x < 0 || r.y < 0 || r.x + r.w > design.W || r.y + r.h > design.H) v.push("The logo runs off the canvas.");
   if (logoInk(design).worst < 3) v.push("The logo is hard to see here. Move it or change its colour.");
-  // a highlight box has to stand out from what it sits on
-  const prep = prepare(design), box = hlColour(design), at = (x, y) => design.art ? artSample(design, x, y) : colourAt(design, prep, x, y);
-  if (texts.some(t => t.marks && markRects(t, hlPad(design)).some(r => contrast(at(r.x + r.w/2, r.y - 4), box) < 1.25 && contrast(at(r.x - 4, r.y + r.h/2), box) < 1.25)))
-    v.push("The highlight box blends into the background. Pick another highlight colour.");
   return v;
 }
 const FMTV = { lgh:v=>Math.round(v)+" px", zoom:v=>Math.round(v)+"%", px:v=>Math.round(v), py:v=>Math.round(v), amt:v=>Math.round(v)+"%", tsize:v=>Math.round(v)+" px", tw:v=>Math.round(v)+" px", n:v=>v, size:v=>Math.round(v/Math.max(design.W,design.H)*100)+"%", rot:v=>Math.round(v)+"°", x:v=>Math.round(v), y:v=>Math.round(v) };
@@ -208,7 +209,10 @@ function renderEdit(){
       + `<div class="lab">Colour</div>` + sw("lc", g.color) + `<button class="btn wide danger" data-act="delLogo">Remove logo</button>`;
 
   const im = design.image;
-  $("photoCtl").innerHTML = !im ? `<button class="btn wide" data-act="pickPhoto"><svg class="i" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="m4 16 4.5-4.5 4 4L15 13l5 5M15.5 9.5h.01"/></svg>Upload image</button><p class="hint">JPG, PNG or WebP. You can also drop an image on the canvas.</p>`
+  // a card with an image area and no image: keep the gray placeholder, or fill the area with a palette colour
+  const slotSw = !im && hasSlot(design) ? `<div class="lab">Image area without an image</div><div class="sws"><button class="s txt ${typeof design.slot !== "number" ? "on" : ""}" data-slot="placeholder" title="Gray placeholder: shows where the image goes">Gray</button>`
+    + steps.map((c, i) => `<button class="s ${design.slot === i+1 ? "on" : ""}" data-slot="${i+1}" style="background:${c}" aria-label="Fill the image area with ${c}" title="${c}"></button>`).join("") + `</div>` : "";
+  $("photoCtl").innerHTML = !im ? `<button class="btn wide" data-act="pickPhoto"><svg class="i" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="m4 16 4.5-4.5 4 4L15 13l5 5M15.5 9.5h.01"/></svg>Upload image</button><p class="hint">JPG, PNG or WebP. You can also drop an image on the canvas.</p>` + slotSw
     : (design.art ? "" : `<div class="row"><label>Show in</label><div class="seg"><button data-pp="background" class="${im.place!=="shape"?"on":""}">Background</button>${design.stacks.map((_,j) => `<button data-pp="${j}" class="${im.place==="shape"&&photoStack(design)===j?"on":""}" title="Show the image inside shape ${j+1}">Shape ${j+1}</button>`).join("")}</div></div>`)
       + `<div class="row"><label>Fit</label><div class="seg"><button data-pf="cover" class="${im.fit!=="contain"?"on":""}">Fill</button><button data-pf="contain" class="${im.fit==="contain"?"on":""}">Fit</button></div></div>`
       + slider("zoom", "Zoom", 100, 400, 1, Math.round(im.zoom*100)) + slider("px", "Left / right", -100, 100, 1, Math.round(im.x*100)) + slider("py", "Up / down", -100, 100, 1, Math.round(im.y*100))
@@ -415,6 +419,7 @@ function sanitizeRecipe(o){
              ...(isFinite(t.lh) && t.lh !== null ? { lh: Math.max(0.6, Math.min(3, +t.lh)) } : {}), ...(isFinite(t.ls) && t.ls !== null ? { ls: Math.max(-0.2, Math.min(0.5, +t.ls)) } : {}) })),
            logo: o.logo && Object.hasOwn(LOGO, o.logo.variant) ? { variant: o.logo.variant, x: fin(o.logo.x, 80), y: fin(o.logo.y, 80), h: Math.max(10, Math.min(3000, fin(o.logo.h, 100))),
              color: col(o.logo.color, ["auto","ink",0,1,2,3,4,5]), ...(o.logo.shield !== undefined && col(o.logo.shield, [0,1,2,3,4,5]) !== "auto" ? { shield: o.logo.shield } : {}) } : null,
+           ...(o.slot === "placeholder" || [1,2,3,4,5].includes(o.slot) ? { slot: o.slot } : {}),
            image: sanitizePhoto(o.image, fin) };
 }
 function sanitizePhoto(im, fin){
@@ -539,6 +544,7 @@ document.addEventListener("click", e => {
   else if (d.pt2 !== undefined && im){ im.tint = d.pt2 === "none" ? "none" : +d.pt2; if (im.tint !== "none" && !im.amount) im.amount = 0.3; }
   else if (d.al && t) t.align = d.al;
   else if (d.tc && t) t.color = d.tc === "auto" || d.tc === "ink" ? d.tc : +d.tc;
+  else if (d.slot !== undefined) design.slot = d.slot === "placeholder" ? "placeholder" : +d.slot;
   else if (d.hc !== undefined){ const v = d.hc === "auto" || d.hc[0] === "#" ? d.hc : +d.hc; design.hl = { ...(design.hl || {}), color: v };
     if (v === "auto" || typeof v === "number") design.hl.ink = "auto"; }
   else if (d.sp){ s.pattern = d.sp; if (d.sp === "expanding") s.n = Math.min(s.n, 14); design.edited = true; }

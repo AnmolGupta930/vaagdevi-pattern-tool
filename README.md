@@ -8,7 +8,7 @@ An offline tool that makes on-brand Vaagdevi pattern backgrounds, shapes, text a
 ## How to use
 1. Pick a **style**, **colour** and background in the left panel. Pick the **size** under the canvas.
 2. Press **Shuffle**, or click one of the variations.
-   - Or press **All cards**: 18 exact designs from the Figma file (9 Instagram posts, 5 brand banners and 4 LinkedIn and Facebook covers, in your palette and with your image). The swan and Saraswati are the brand mascots: they keep their own colours in every palette. Click one to edit it. The status chip also checks the team copy rules (heading case, one header font, one copy colour, no full stops, VISTAR as the logo).
+   - Or press **All cards**: 18 exact designs from the Figma file (9 Instagram posts, 5 brand banners and 4 LinkedIn and Facebook covers, in your palette and with your image). The swan and Saraswati are the brand mascots: they keep their own colours in every palette. Where a card takes an image, a gray striped area marks the spot until you upload one. You can also fill that area with a palette colour under **Image**. Click one to edit it. The status chip also checks the team copy rules (heading case, one header font, one copy colour, no full stops, VISTAR as the logo).
 3. Add text with **Heading**, **Title**, **Body** or **Label** in the right panel:
    - Drag to move it. It snaps to margins, the centre and other text (hold Alt to switch that off).
    - Double-click to type. Drag the right edge for width, or the corner for size.

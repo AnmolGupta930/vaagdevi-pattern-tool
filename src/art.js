@@ -43,7 +43,43 @@ function slotPhotoRect(design, box){
   const s = (im.fit === "contain" ? Math.min(bw/P.w, bh/P.h) : Math.max(bw/P.w, bh/P.h)) * im.zoom, w = P.w*s, h = P.h*s;
   return { x: bx + (bw-w)/2 + im.x*Math.abs(bw-w)/2, y: by + (bh-h)/2 + im.y*Math.abs(bh-h)/2, w, h };
 }
-const slotFill = design => hex(design, design.palette === "purple" ? 3 : 4);   // an empty photo spot: a mid tone, as a photo would be
+// An empty photo spot: a gray striped placeholder with a picture icon, or a palette colour if the user picks one (design.slot = step)
+const hasSlot = design => !!artCard(design) && artCard(design).items.some(it => it[0] === "I");
+const slotColour = design => typeof design.slot === "number" ? hex(design, design.slot) : null;
+const SLOT = { bg: "#e7e8ec", stripe: "#dcdee3", ink: "#a4a9b3" };
+const pathBox = (() => { const memo = {}; return d => memo[d] ||= (() => {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, cmd = "", i = 0;
+  for (const tok of d.match(/[A-Za-z]|-?\d*\.?\d+(?:e-?\d+)?/g) || []){
+    if (/[A-Za-z]/.test(tok)){ cmd = tok; i = 0; continue; }
+    const v = +tok;
+    if (cmd === "H"){ x0 = Math.min(x0, v); x1 = Math.max(x1, v); continue; }
+    if (cmd === "V"){ y0 = Math.min(y0, v); y1 = Math.max(y1, v); continue; }
+    if (i++ % 2 === 0){ x0 = Math.min(x0, v); x1 = Math.max(x1, v); } else { y0 = Math.min(y0, v); y1 = Math.max(y1, v); }
+  }
+  return [x0, y0, x1, y1];
+})(); })();
+// The visible part of a spot: its box, inside its shape and inside the canvas
+function slotView(design, it){
+  const [bx, by, bw, bh] = it[5], [px0, py0, px1, py1] = pathBox(ART.paths[it[1]]), m = it[2];
+  const xs = [px0, px1].flatMap(x => [py0, py1].map(y => m[0]*x + m[2]*y + m[4])), ys = [px0, px1].flatMap(x => [py0, py1].map(y => m[1]*x + m[3]*y + m[5]));
+  const x0 = Math.max(0, bx, Math.min(...xs)), y0 = Math.max(0, by, Math.min(...ys)), x1 = Math.min(design.W, bx + bw, Math.max(...xs)), y1 = Math.min(design.H, by + bh, Math.max(...ys));
+  return [x0, y0, Math.max(0, x1 - x0), Math.max(0, y1 - y0)];
+}
+// The placeholder for a spot: stripes, a picture icon and a label, as paths in canvas pixels
+function slotPlaceholder(design, it){
+  const [bx, by, bw, bh] = it[5], [vx, vy, vw, vh] = slotView(design, it), n = v => +v.toFixed(1);
+  const sp = Math.max(design.W, design.H) / 36, t = sp * 0.42;
+  let stripes = "";
+  for (let k = -bh; k < bw; k += sp) stripes += `M${n(bx+k)} ${n(by+bh)}L${n(bx+k+bh)} ${n(by)}L${n(bx+k+bh+t)} ${n(by)}L${n(bx+k+t)} ${n(by+bh)}Z`;
+  const u = Math.max(12, Math.min(vw, vh) * 0.16) / 24, room = vh > 60*u && vw > 34*u, cx = vx + vw/2, cy = vy + vh/2 - (room ? 6*u : 0);
+  const P = (x, y) => `${n(cx + (x-12)*u)} ${n(cy + (y-12)*u)}`;
+  let icon = `M${P(2,4)}L${P(22,4)}L${P(22,20)}L${P(2,20)}Z M${P(4,6)}L${P(4,18)}L${P(20,18)}L${P(20,6)}Z`
+           + `M${P(5,17)}L${P(9.5,11)}L${P(13,15)}L${P(15.5,12.5)}L${P(19,17)}Z`;
+  const r = 1.8, sx = 15.5, sy = 8.8;
+  icon += `M${P(sx+r,sy)}` + [...Array(12).keys()].map(i => `L${P(sx + r*Math.cos((i+1)*Math.PI/6), sy + r*Math.sin((i+1)*Math.PI/6))}`).join("") + "Z";
+  const label = { kind: "label", text: "Your image here", size: Math.max(9, 3.4*u), x: vx, y: cy + 14*u, w: vw, align: "center", ls: 0.12 };
+  return { stripes, icon, text: room ? textPath(label) : "" };
+}
 const hasPhoto = design => design.image && IMGS[design.image.id];
 
 function artSvg(design, preview, uid){
@@ -62,7 +98,9 @@ function artSvg(design, preview, uid){
         const r = slotPhotoRect(design, box), P = IMGS[design.image.id], t = photoTint(design), b = `x="${num(r.x)}" y="${num(r.y)}" width="${num(r.w)}" height="${num(r.h)}"`;
         body += `<image${first ? ` id="vaagdevi-photo"` : ""} ${b} preserveAspectRatio="none" href="${preview ? P.url : P.src}"/>` + (t ? `<rect ${b} fill="${t.hex}" fill-opacity="${num(t.a)}"/>` : "");
         first = false;
-      } else body += `<rect x="${box[0]}" y="${box[1]}" width="${box[2]}" height="${box[3]}" fill="${slotFill(design)}"/>`;
+      } else if (slotColour(design)) body += `<rect x="${box[0]}" y="${box[1]}" width="${box[2]}" height="${box[3]}" fill="${slotColour(design)}"/>`;
+      else { const ph = slotPlaceholder(design, it);
+        body += `<g class="image-placeholder"><rect x="${box[0]}" y="${box[1]}" width="${box[2]}" height="${box[3]}" fill="${SLOT.bg}"/><path fill="${SLOT.stripe}" d="${ph.stripes}"/><path fill="${SLOT.ink}" fill-rule="evenodd" d="${ph.icon}"/>${ph.text ? `<path fill="${SLOT.ink}" d="${ph.text}"/>` : ""}</g>`; }
       body += `</g>`;
     }
     if (kind === "I" && op < 1) body = `<g opacity="${num(op)}">${body}</g>`;
@@ -90,7 +128,13 @@ function paintArt(ctx, design, S, noLogos){
         const r = slotPhotoRect(design, box), t = photoTint(design);
         ctx.imageSmoothingQuality = "high"; ctx.drawImage(IMGS[design.image.id].el, r.x, r.y, r.w, r.h);
         if (t){ ctx.globalAlpha = op * t.a; ctx.fillStyle = t.hex; ctx.fillRect(r.x, r.y, r.w, r.h); }
-      } else { ctx.fillStyle = slotFill(design); ctx.fillRect(...box); }
+      } else if (slotColour(design)){ ctx.fillStyle = slotColour(design); ctx.fillRect(...box); }
+      else {
+        const ph = slotPlaceholder(design, it);
+        ctx.fillStyle = SLOT.bg; ctx.fillRect(...box);
+        ctx.fillStyle = SLOT.stripe; ctx.fill(new Path2D(ph.stripes));
+        ctx.fillStyle = SLOT.ink; ctx.fill(new Path2D(ph.icon), "evenodd"); if (ph.text) ctx.fill(new Path2D(ph.text));
+      }
     }
     ctx.restore();
   }

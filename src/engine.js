@@ -349,6 +349,7 @@ function recipeOf(design, embed){
                                                    ...(isFinite(t.lh) ? { lh:num(t.lh) } : {}), ...(isFinite(t.ls) ? { ls:num(t.ls) } : {}),
                                                    ...(t.marks && t.marks.length ? { marks:t.marks.map(m => [...m]) } : {}) })), split: !!design.split,
            ...(design.hl ? { hl: { ...design.hl } } : {}),
+           ...(design.slot !== undefined ? { slot: design.slot } : {}),
            logo: design.logo ? { variant:design.logo.variant, x:num(design.logo.x), y:num(design.logo.y), h:num(design.logo.h), color:design.logo.color, ...(design.logo.shield ? { shield:design.logo.shield } : {}) } : null,
            image: design.image ? { ...photoRecipe(design.image), ...(embed && IMGS[design.image.id] ? { src:IMGS[design.image.id].src, iw:IMGS[design.image.id].w, ih:IMGS[design.image.id].h } : {}) } : null,
            stacks: design.stacks.map(s => ({ pattern:s.pattern, n:s.n, from:s.from, to:s.to, size:num(s.size),
