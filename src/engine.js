@@ -382,7 +382,7 @@ function svgString(design, { transparent = false, meta = true, sized = true, hid
   const prep = prepare(design);
   for (const t of design.texts || []) if (t.id !== hide){
     if (!(t.marks && t.marks.length)){ s += `<path id="${t.kind}-${t.id}" fill="${inkOf(design, t, prep).hex}" d="${textPath(t)}"/>`; continue; }
-    s += `<g id="${t.kind}-${t.id}">` + markRects(t).map(r => `<rect class="highlight" x="${num(r.x)}" y="${num(r.y)}" width="${num(r.w)}" height="${num(r.h)}" fill="${hlColour(design)}"/>`).join("")
+    s += `<g id="${t.kind}-${t.id}">` + markRects(t, hlPad(design)).map(r => `<rect class="highlight" x="${num(r.x)}" y="${num(r.y)}" width="${num(r.w)}" height="${num(r.h)}" fill="${hlColour(design)}"/>`).join("")
        + `<path fill="${inkOf(design, t, prep).hex}" d="${textPath(t, "plain")}"/><path fill="${hlInk(design)}" d="${textPath(t, "mark")}"/></g>`;
   }
   if (design.logo) s += logoSvg(design, prep);
@@ -419,7 +419,7 @@ function drawDesign(ctx, design, S, transparent){
   const prep = prepare(design);
   for (const t of design.texts || []){
     if (!(t.marks && t.marks.length)){ ctx.fillStyle = inkOf(design, t, prep).hex; ctx.fill(new Path2D(textPath(t))); continue; }
-    ctx.fillStyle = hlColour(design); for (const r of markRects(t)) ctx.fillRect(r.x, r.y, r.w, r.h);
+    ctx.fillStyle = hlColour(design); for (const r of markRects(t, hlPad(design))) ctx.fillRect(r.x, r.y, r.w, r.h);
     ctx.fillStyle = inkOf(design, t, prep).hex; ctx.fill(new Path2D(textPath(t, "plain")));
     ctx.fillStyle = hlInk(design); ctx.fill(new Path2D(textPath(t, "mark")));
   }

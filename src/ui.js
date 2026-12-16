@@ -166,8 +166,8 @@ function logoWarnings(design){
   if (r.x < 0 || r.y < 0 || r.x + r.w > design.W || r.y + r.h > design.H) v.push("The logo runs off the canvas.");
   if (logoInk(design).worst < 3) v.push("The logo is hard to see here. Move it or change its colour.");
   // a highlight box has to stand out from what it sits on
-  const prep = prepare(design), box = hlColour(design);
-  if (texts.some(t => t.marks && markRects(t).some(r => contrast(colourAt(design, prep, r.x + r.w/2, r.y - 4), box) < 1.25 && contrast(colourAt(design, prep, r.x - 4, r.y + r.h/2), box) < 1.25)))
+  const prep = prepare(design), box = hlColour(design), at = (x, y) => design.art ? artSample(design, x, y) : colourAt(design, prep, x, y);
+  if (texts.some(t => t.marks && markRects(t, hlPad(design)).some(r => contrast(at(r.x + r.w/2, r.y - 4), box) < 1.25 && contrast(at(r.x - 4, r.y + r.h/2), box) < 1.25)))
     v.push("The highlight box blends into the background. Pick another highlight colour.");
   return v;
 }
@@ -404,7 +404,8 @@ function sanitizeRecipe(o){
   return { W, H, formatId: fid, mode: MODES[o.mode] ? o.mode : "informative", palette: pal,
            bg: art && typeof o.bg === "string" && HEX.test(o.bg) ? o.bg : Math.max(0, Math.min(5, Math.round(fin(o.bg, 0)))), seed: clampInt(o.seed, 1, 999999), ...(art ? { art } : {}),
            edited: !!o.edited, textZone: tz, split: !!o.split, stacks,
-           ...(o.hl && typeof o.hl === "object" ? { hl: { color: col(o.hl.color, ["auto",1,2,3,4,5]), ink: col(o.hl.ink, ["auto","ink",0,1,2,3,4,5]) } } : {}),
+           ...(o.hl && typeof o.hl === "object" ? { hl: { color: col(o.hl.color, ["auto",1,2,3,4,5]), ink: col(o.hl.ink, ["auto","ink",0,1,2,3,4,5]),
+             ...(Array.isArray(o.hl.pad) && o.hl.pad.length === 3 && o.hl.pad.every(v => isFinite(v) && Math.abs(v) < 1) ? { pad: o.hl.pad.map(Number) } : {}) } } : {}),
            texts: (Array.isArray(o.texts) ? o.texts : []).slice(0, 12).filter(t => t && Object.hasOwn(TYPE, t.kind) && typeof t.text === "string").map((t, i) => ({
              id: /^t\w{1,20}$/.test(t.id) ? t.id : "t" + i, kind: t.kind, text: t.text.slice(0, 2000), x: fin(t.x, 0), y: fin(t.y, 0),
              w: Math.max(40, fin(t.w, W*0.7)), size: Math.max(8, Math.min(1500, fin(t.size, 60))),

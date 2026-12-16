@@ -36,28 +36,25 @@ CARDS = [
     ("bn-swan", "Banner, swan", "banners", "1854:492"),
     ("bn-possibilities", "Banner, possibilities", "banners", "1854:547"),
     # section 1854:1639
-    ("bn-campus-photo", "Banner, campus photo", "banners", "1854:1072"),
-    ("bn-aerial-photo", "Banner, aerial photo", "banners", "1854:1093"),
     ("bn-swan-light", "Banner, swan", "banners", "1854:1114"),
     ("bn-saraswati", "Banner, Saraswati", "banners", "1854:1164"),
-    ("bb-message", "Billboard, message", "billboards", "1854:1443"),
-    ("bb-graduates", "Billboard, graduates", "billboards", "1854:1487"),
-    ("li-campus", "LinkedIn cover, campus", "covers", "1854:1604"),
-    ("li-light", "LinkedIn cover, light", "covers", "1854:1550"),
-    ("fb-students", "Facebook cover, students", "covers", "1854:1516"),
-    ("fb-students-blue", "Facebook cover, blue", "covers", "1854:1529"),
+    # sections 1877:7164 (LinkedIn) and 1877:6228 (Facebook)
+    ("li-wordmark", "LinkedIn cover, VISTAR", "covers", "1877:7165"),
+    ("li-light", "LinkedIn cover, light", "covers", "1877:7185"),
+    ("fb-swan", "Facebook cover, swan", "covers", "1877:6229"),
+    ("fb-saraswati", "Facebook cover, Saraswati", "covers", "1877:6851"),
 ]
 # text runs drawn with a fully transparent fill in Figma (spacers under an italic word)
-HIDDEN = {("1854:1550", "MULTIPLY."), ("1854:1529", "magine.\n")}
+HIDDEN = set()   # the extractor now drops runs with a transparent fill itself
 # logos that sit on a frame on the Figma canvas without being inside it: frame -> (variant, box, colour)
 # a text whose last line ends in a transparent spacer under an outlined italic word: from this word on, the line is
 # its own text that ends where the italic word starts
-SPLIT = {"1854:1550": "possibilities", "1854:1529": "than you"}
+SPLIT = {}
 # fixed-size text boxes taller than their text: how many lines Figma shows (the italic word sits on the next line)
-LINES = {"1854:1516": 2}
+LINES = {}
 # Figma draws these in another colour than their fill reports (a bound style): the colour as rendered
 RENDERED = {("1854:1114", "text:here."): "#1b80a9"}
-OVERLAY = {"1854:1516": ("lockup", [646.72, 256.26, 153.38, 38.27], "#ffffff")}
+OVERLAY = {}
 
 def find(fid):
     for d in SRCS:
@@ -231,6 +228,19 @@ for cid, name, cat, fid in CARDS:
     texts = texts_of(f, hl_boxes)
     # a highlighted run becomes marked words of the text before it; the tool draws the box, so the Figma rectangle goes
     hl = None
+    # a small plain rectangle lying under words of a text block: the tool marks those words (see artDesign)
+    for it in items:
+        if it[0] != "S" or it[-1] == "hlbox" or not re.fullmatch(r"M0 0 L[\d.]+ 0 L[\d.]+ [\d.]+ L0 [\d.]+ L0 0 Z", paths[it[1]]): continue
+        a, b, c, d, x, y = it[2]
+        if abs(b) > 1e-3 or abs(c) > 1e-3: continue
+        nv = [float(v) for v in re.findall(r"[\d.]+", paths[it[1]])]; w, h = nv[2], nv[5]
+        rx, ry, rw, rh = (x if a > 0 else x - w), (y if d > 0 else y - h), w, h
+        for t in texts:
+            if "box" not in t: continue
+            bx, by, bw, bh = t["box"]
+            if 0.5*t["size"] < rh < 1.5*t["size"] and rw < bw and bx - 2 <= rx and rx + rw <= bx + bw + 2 and by - rh/2 <= ry and ry + rh <= by + bh + rh/2:
+                t["hlbox"] = [round(rx, 2), round(ry, 2), round(rw, 2), round(rh, 2)]
+                hl = dict(color=it[3], ink=t["color"]); it.append("hlbox"); break
     for i in range(len(texts) - 1, 0, -1):
         t, prev = texts[i], texts[i-1]
         if not t.get("hl") or t.get("cont") != "after" or any(prev[k] != t[k] for k in ("kind", "size", "ls", "lh")): continue

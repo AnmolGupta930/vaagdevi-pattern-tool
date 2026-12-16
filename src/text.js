@@ -72,9 +72,10 @@ function textPath(t, part){
    t.marks = [[start, end], ...] in t.text. The colour is one per design (design.hl), so highlights never use two colours. */
 const marked = (t, i) => (t.marks || []).some(([a, b]) => i >= a && i < b);
 const HL = { padX: 0.05, top: 0, bottom: 0.19 };   // the box beyond the words, in font sizes (from the Figma swan banner): sides, above the capitals, below the baseline
-function markRects(t){
+// pad: [sides, above the capitals, below the baseline] in font sizes, when a design sets its own (design.hl.pad)
+function markRects(t, pad){
   if (!t.marks || !t.marks.length) return [];
-  const L = layoutText(t), out = [], p = HL.padX*t.size;
+  const [px, top, bottom] = pad || [HL.padX, HL.top, HL.bottom], L = layoutText(t), out = [], p = px*t.size;
   for (const l of L.lines){
     const runs = []; let run = null;
     lineGlyphs(t, l).forEach((g, i) => {
@@ -82,12 +83,18 @@ function markRects(t){
       if (g.ch === " ") return;   // spaces inside a phrase keep the box going, spaces at its ends don't widen it
       if (!run) runs.push(run = { x0: g.x, x1: g.x + g.adv }); else run.x1 = g.x + g.adv;
     });
-    for (const r of runs) out.push({ x: r.x0 - p, w: r.x1 - r.x0 + 2*p, y: l.base - L.cap - HL.top*t.size, h: L.cap + (HL.top + HL.bottom)*t.size });
+    for (const r of runs) out.push({ x: r.x0 - p, w: r.x1 - r.x0 + 2*p, y: l.base - L.cap - top*t.size, h: L.cap + (top + bottom)*t.size });
   }
   return out;
 }
+const hlPad = design => design.hl && Array.isArray(design.hl.pad) ? design.hl.pad : null;
 function hlColour(design){
   const c = design.hl && design.hl.color;
+  if (typeof c === "string" && c[0] === "#"){
+    // a Figma card's box moved into the other palette: if it turned near white, use the next step so it still shows
+    const h = hex(design, c), steps = BRAND.palettes[design.palette].steps;
+    return contrast(h, BRAND.white) < 1.15 ? steps[1] : h;
+  }
   if (c !== undefined && c !== "auto") return hex(design, c);
   return hex(design, typeof design.bg === "number" && design.bg >= 4 ? 2 : 4);
 }

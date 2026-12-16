@@ -9,7 +9,7 @@ const ART = (() => {
   A.byId = Object.fromEntries(A.cards.map(c => [c.id, c]));
   return A;
 })();
-const ART_CATS = { insta: "Instagram grid", banners: "Brand banners", billboards: "Billboards", covers: "Social covers" };
+const ART_CATS = { insta: "Instagram grid", banners: "Brand banners", covers: "Social covers" };
 const ART2D = {}, artPath2D = i => ART2D[i] ||= new Path2D(ART.paths[i]);
 const NEUTRAL = new Set(["#ffffff", "#151515", "#f6fcfd"]);
 const artCard = design => design && design.art ? ART.byId[design.art] : null;
@@ -145,6 +145,20 @@ function artDesign(card, palette, photo){
               textZone: null, split: false, stacks: [], art: card.id, texts: artTexts(card),
               ...(card.hl ? { hl: { ...card.hl } } : {}),
               logo: card.logo ? { variant: card.logo.variant, x: card.logo.x, y: card.logo.y, h: card.logo.h, color: card.logo.color, ...(card.logo.shield ? { shield: card.logo.shield } : {}) } : null, image: null };
+  // a Figma highlight box: mark the words it covers, and keep its exact size around them
+  card.texts.forEach((b, i) => {
+    if (!b.hlbox) return;
+    const t = d.texts[i], [bx, by, bw, bh] = b.hlbox, L = layoutText(t);
+    for (const l of L.lines){
+      if (l.base < by || l.base - L.cap > by + bh) continue;
+      const gs = lineGlyphs(t, l), on = gs.map(g => g.ch !== " " && g.x + g.adv/2 > bx && g.x + g.adv/2 < bx + bw);
+      const a = on.indexOf(true), z = on.lastIndexOf(true);
+      if (a < 0) continue;
+      t.marks = [...(t.marks || []), [l.o + a, l.o + z + 1]];
+      const x0 = gs[a].x, x1 = gs[z].x + gs[z].adv;
+      d.hl = { ...(d.hl || card.hl || {}), pad: [((x0 - bx) + (bx + bw - x1))/2/t.size, (l.base - L.cap - by)/t.size, (by + bh - l.base)/t.size].map(v => +v.toFixed(4)) };
+    }
+  });
   if (photo && IMGS[photo] && card.items.some(it => it[0] === "I")) d.image = { id: photo, place: "background", shape: 0, fit: "cover", zoom: 1, x: 0, y: 0, tint: "none", amount: 0.3 };
   return d;
 }
